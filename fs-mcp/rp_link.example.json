@@ -1,0 +1,9 @@
+{
+  "url": "https://yourbox.your-tailnet.ts.net",
+  "secret": "paste the output of: python3 rpserver.py show-secret",
+  "test": false,
+  "poll_seconds": 3,
+  "post_via": "titler",
+  "typing_indicator": true,
+  "max_distance": 30
+}

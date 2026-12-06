@@ -1,0 +1,51 @@
+@echo off
+REM Meltonian custom Firestorm build: configure + compile + package
+setlocal
+set ROOT=%~dp0
+set SRC=%ROOT%phoenix-firestorm
+set AUTOBUILD_VARIABLES_FILE=%ROOT%fs-build-variables\variables
+set AUTOBUILD_VSVER=180
+set CONFIG=ReleaseFS_open
+set CHAN=Meltonian
+REM wmic is gone from Windows 11; ask PowerShell for the timestamp
+for /f %%I in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmm"') do set STAMP=%%I
+set LOG=%ROOT%logs\build-%STAMP%.log
+
+REM pull the latest code from the NAS first (and push this PC's changes)
+if exist "%ROOT%sync.bat" call "%ROOT%sync.bat" nopause
+if errorlevel 2 (
+  echo Sync found conflicting changes - fix that first.
+  pause
+  exit /b 1
+)
+call "%ROOT%venv\Scripts\activate.bat"
+echo Applying Meltonian changes...
+copy /y "%ROOT%meltonian\src\*.cpp" "%SRC%\indra\newview\" >nul
+copy /y "%ROOT%meltonian\src\*.h" "%SRC%\indra\newview\" >nul
+copy /y "%ROOT%meltonian\src\*.xml" "%SRC%\indra\newview\skins\default\xui\en\" >nul
+python "%ROOT%meltonian\apply_hooks.py" "%SRC%"
+if errorlevel 1 (
+  echo Meltonian hooks failed to apply - upstream code changed. Stopping.
+  pause
+  exit /b 1
+)
+cd /d "%SRC%"
+
+echo === Firestorm build %STAMP% (%CONFIG%, channel %CHAN%) === > "%LOG%"
+echo Logging to %LOG%
+echo.
+echo [1/2] Configuring (first run downloads third-party libraries - can take a while)...
+call autobuild configure -A 64 -c %CONFIG% -- --package --chan %CHAN% -DLL_TESTS:BOOL=FALSE 2>&1 | C:\cygwin64\bin\tee.exe -a "%LOG%"
+if not exist "%SRC%\build-vc180-64" (
+  echo CONFIGURE FAILED - see log >> "%LOG%"
+  echo CONFIGURE FAILED - see %LOG%
+  goto end
+)
+echo.
+echo [2/2] Building (this takes a long time)...
+call autobuild build -A 64 -c %CONFIG% --no-configure 2>&1 | C:\cygwin64\bin\tee.exe -a "%LOG%"
+echo === build script finished %DATE% %TIME% === >> "%LOG%"
+:end
+echo.
+echo Done. Log: %LOG%
+pause

@@ -1,0 +1,12 @@
+# Synced: our own code and scripts. Everything below is per-PC or regenerated.
+/phoenix-firestorm/
+/venv/
+/logs/
+/tmp/
+/fs-build-variables/
+/meltonian/UPSTREAM.new
+/fs-mcp/rp_link.json
+__pycache__/
+*.pyc
+*.log
+*.tmp

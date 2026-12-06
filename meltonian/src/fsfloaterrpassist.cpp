@@ -1,0 +1,1044 @@
+/**
+ * @file fsfloaterrpassist.cpp
+ * @brief The RP Assist window (see fsfloaterrpassist.h, fsrpassist.h).
+ *
+ * $LicenseInfo:firstyear=2026&license=viewerlgpl$
+ * This library is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU Lesser General Public
+ * License as published by the Free Software Foundation;
+ * version 2.1 of the License only.
+ * $/LicenseInfo$
+ */
+
+#include "llviewerprecompiledheaders.h"
+
+#include "fsfloaterrpassist.h"
+
+#include "fsrpassist.h"
+#include "llbutton.h"
+#include "llcheckboxctrl.h"
+#include "llclipboard.h"
+#include "llcombobox.h"
+#include "lldate.h"
+#include "llfilepicker.h"
+#include "lllayoutstack.h"
+#include "lllineeditor.h"
+#include "llnotificationsutil.h"
+#include "llscrolllistctrl.h"
+#include "llscrolllistitem.h"
+#include "llspinctrl.h"
+#include "llstyle.h"
+#include "lltabcontainer.h"
+#include "llviewercontrol.h"
+#include "lltextbox.h"
+#include "lltexteditor.h"
+#include "llviewermenufile.h"
+#include "llweb.h"
+
+#include <cctype>
+#include <ctime>
+#include <stdexcept>
+
+namespace
+{
+    class RPAssistFilePicker : public LLFilePickerThread
+    {
+    public:
+        RPAssistFilePicker(LLHandle<LLFloater> handle, FSFloaterRPAssist::EPick what, bool multiple)
+            : LLFilePickerThread(LLFilePicker::FFLOAD_ALL, multiple), mHandle(handle), mWhat(what) {}
+        RPAssistFilePicker(LLHandle<LLFloater> handle, const std::string& proposed_name)
+            : LLFilePickerThread(LLFilePicker::FFSAVE_ALL, proposed_name), mHandle(handle), mWhat(FSFloaterRPAssist::PICK_EXPORT) {}
+
+        void notify(const std::vector<std::string>& filenames) override
+        {
+            if (filenames.empty()) return;
+            if (auto* floater = static_cast<FSFloaterRPAssist*>(mHandle.get()))
+            {
+                floater->onFilesPicked(mWhat, filenames);
+            }
+        }
+
+    private:
+        LLHandle<LLFloater>       mHandle;
+        FSFloaterRPAssist::EPick  mWhat;
+    };
+
+    // A colour per speaker (or plain text when colours are off in the window).
+    LLColor4 speakerColor(const std::string& name)
+    {
+        static LLCachedControl<bool> colors(gSavedSettings, "RPAssistSpeakerColors", true);
+        return colors ? FSRPAssist::speakerColor(name) : LLColor4(0.92f, 0.92f, 0.92f, 1.f);
+    }
+
+    LLStyle::Params colored(const LLColor4& c)
+    {
+        LLStyle::Params p;
+        p.color(c);
+        return p;
+    }
+
+    std::string joinNames(const std::set<std::string>& names)
+    {
+        std::string out;
+        for (const auto& n : names) out += (out.empty() ? "" : ", ") + n;
+        return out;
+    }
+
+    std::string listToLines(const LLSD& a)
+    {
+        std::string out;
+        if (a.isArray())
+        {
+            for (const auto& v : llsd::inArray(a)) out += (out.empty() ? "" : "\n") + v.asString();
+        }
+        return out;
+    }
+
+    std::string listToCsv(const LLSD& a)
+    {
+        std::string out;
+        if (a.isArray())
+        {
+            for (const auto& v : llsd::inArray(a)) out += (out.empty() ? "" : ", ") + v.asString();
+        }
+        return out;
+    }
+}
+
+FSFloaterRPAssist::FSFloaterRPAssist(const LLSD& key) : LLFloater(key)
+{
+}
+
+FSFloaterRPAssist::~FSFloaterRPAssist()
+{
+    mEngineConnection.disconnect();
+}
+
+bool FSFloaterRPAssist::postBuild()
+{
+    FSRPAssist& rp = FSRPAssist::instance();
+
+    mCharacterCombo   = getChild<LLComboBox>("character_combo");
+    mRegionText       = getChild<LLTextBox>("region_text");
+    mTestModeCheck    = getChild<LLCheckBoxCtrl>("test_mode_check");
+    mRpHereCheck      = getChild<LLCheckBoxCtrl>("rp_here_check");
+    mAlertPanel       = getChild<LLPanel>("alert_panel");
+    mAlertText        = getChild<LLTextBox>("alert_text");
+    mStatusText       = getChild<LLTextBox>("status_text");
+    mSceneLog         = getChild<LLTextEditor>("scene_log");
+    mParticipantsText = getChild<LLTextBox>("participants_text");
+    mTestPanel        = getChild<LLLayoutPanel>("test_panel");
+    mOptionsList      = getChild<LLScrollListCtrl>("options_list");
+    mPostEditor       = getChild<LLTextEditor>("post_editor");
+    mSendMode         = getChild<LLComboBox>("send_mode");
+    mHighlightsLog    = getChild<LLTextEditor>("highlights_log");
+    mRecapCombo       = getChild<LLComboBox>("recap_combo");
+    mProfileList      = getChild<LLScrollListCtrl>("profile_list");
+    mSourceList       = getChild<LLScrollListCtrl>("source_list");
+    mSourceText       = getChild<LLTextEditor>("src_text");
+    mApiKeyStatus     = getChild<LLTextBox>("api_key_status");
+
+    // top bar
+    mCharacterCombo->setCommitCallback([this](LLUICtrl*, const LLSD&) { onCharacterSelect(); });
+    mTestModeCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { FSRPAssist::instance().setTestMode(mTestModeCheck->get()); });
+    mRpHereCheck->setCommitCallback([this](LLUICtrl*, const LLSD&) { FSRPAssist::instance().setRpHere(mRpHereCheck->get()); });
+    getChild<LLButton>("new_scene_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { FSRPAssist::instance().newScene(); });
+    getChild<LLButton>("alert_dismiss_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { FSRPAssist::instance().ackAlert(); });
+    getChild<LLCheckBoxCtrl>("scene_colors_check")->setCommitCallback([this](LLUICtrl*, const LLSD&) { refreshScene(); refreshHighlights(); });
+    getChild<LLButton>("export_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        const std::string region = FSRPAssist::instance().region();
+        time_t t = time(nullptr);
+        tm local{};
+#if LL_WINDOWS
+        localtime_s(&local, &t);
+#else
+        localtime_r(&t, &local);
+#endif
+        char stamp[32];
+        strftime(stamp, sizeof(stamp), "%Y-%m-%d %H%M", &local);
+        std::string name = "RP scene " + (region.empty() ? std::string("log") : region) + " " + stamp + ".txt";
+        for (char& c : name)
+        {
+            if (std::string("\\/:*?\"<>|").find(c) != std::string::npos) c = '-';
+        }
+        (new RPAssistFilePicker(getHandle(), name))->getFile();
+    });
+
+    // scene / test
+    getChild<LLButton>("test_post_them")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onTestPost(false); });
+    getChild<LLButton>("test_post_me")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onTestPost(true); });
+    getChild<LLButton>("test_reply_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onPartnerReply(); });
+
+    // drafting
+    LLComboBox* draft_length = getChild<LLComboBox>("draft_length");
+    LLComboBox* test_length = getChild<LLComboBox>("test_length");
+    LLComboBox* f_length = getChild<LLComboBox>("f_default_length");
+    draft_length->add("Default", LLSD(""));
+    test_length->add("Default", LLSD(""));
+    for (const std::string& l : FSRPAssist::lengthNames())
+    {
+        draft_length->add(l, LLSD(l));
+        test_length->add(l, LLSD(l));
+        f_length->add(l, LLSD(l));
+    }
+    draft_length->selectFirstItem();
+    test_length->selectFirstItem();
+    LLComboBox* test_count = getChild<LLComboBox>("test_count");
+    for (S32 i = 1; i <= 4; ++i) test_count->add(llformat("%d", i), LLSD(i));
+    test_count->selectFirstItem();
+
+    getChild<LLButton>("draft_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onDraft(); });
+    getChild<LLButton>("clear_drafts_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { FSRPAssist::instance().clearDrafts(); });
+    getChild<LLButton>("refine_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onRefine(); });
+    getChild<LLLineEditor>("refine_input")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onRefine(); });
+    getChild<LLLineEditor>("refine_input")->setCommitOnFocusLost(false);
+    mOptionsList->setCommitOnSelectionChange(true);
+    mOptionsList->setCommitCallback([this](LLUICtrl*, const LLSD&) { onOptionSelect(); });
+    getChild<LLButton>("send_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSendInWorld(); });
+    getChild<LLButton>("post_test_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onPostTest(); });
+    getChild<LLButton>("copy_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onCopyPost(); });
+
+    // highlights
+    getChild<LLButton>("watch_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        FSRPAssist::instance().setWatchList(getChild<LLLineEditor>("watch_input")->getText());
+        setLocalStatus("Watching: " + getChild<LLLineEditor>("watch_input")->getText());
+    });
+    getChild<LLButton>("recap_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        FSRPAssist::instance().recap(mRecapCombo->getValue().asString());
+    });
+    getChild<LLButton>("hl_clear_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { FSRPAssist::instance().clearHighlights(); });
+
+    // characters
+    mProfileList->setCommitOnSelectionChange(true);
+    mProfileList->setCommitCallback([this](LLUICtrl*, const LLSD&) { onProfileSelect(); });
+    getChild<LLButton>("prof_new_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onProfileNew(); });
+    getChild<LLButton>("prof_save_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onProfileSave(); });
+    getChild<LLButton>("prof_delete_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onProfileDelete(); });
+    getChild<LLButton>("prof_import_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onProfileImport(); });
+    getChild<LLButton>("prof_test_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        LLSD p = FSRPAssist::instance().createTestCharacter(getChild<LLLineEditor>("f_character_name")->getText().empty() || !mEditPid.empty()
+                                                            ? std::string() : getChild<LLLineEditor>("f_character_name")->getText());
+        if (!p.isMap())
+        {
+            setLocalStatus("Wait until you've arrived in a region, then try again.");
+            return;
+        }
+        mEditPid = p["id"].asString();
+        refreshProfiles();
+        loadProfileFields(p);
+        refreshSources();
+        setLocalStatus("Test character " + p["character_name"].asString() + " is active here, with RP on. Edit it like any character; delete it when done.");
+    });
+
+    // sources
+    getChild<LLButton>("src_view_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceView(); });
+    getChild<LLButton>("src_refresh_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceRefresh(); });
+    getChild<LLButton>("src_remove_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceRemove(); });
+    getChild<LLButton>("src_add_url_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceAddUrl(); });
+    getChild<LLButton>("src_add_paste_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceAddPaste(); });
+    getChild<LLButton>("src_add_file_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceAddFile(); });
+    getChild<LLButton>("src_save_text_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSourceSaveText(); });
+
+    // character builder
+    getChild<LLComboBox>("builder_select")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderSelect(); });
+    getChild<LLButton>("builder_new_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        mBuilderPid.clear();
+        mBuilderUndo = LLSD();
+        loadSheet(LLSD::emptyMap());
+        getChild<LLComboBox>("builder_select")->selectByValue(LLSD(""));
+        setLocalStatus("New character: write as much or as little as you like, then Develop with Claude.");
+    });
+    getChild<LLButton>("builder_develop_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderDevelop(); });
+    getChild<LLLineEditor>("builder_ask")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderDevelop(); });
+    getChild<LLLineEditor>("builder_ask")->setCommitOnFocusLost(false);
+    getChild<LLButton>("builder_undo_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderUndo(); });
+    getChild<LLButton>("builder_save_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderSave(false); });
+    getChild<LLButton>("builder_use_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderSave(true); });
+    getChild<LLButton>("builder_export_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderExport(); });
+    getChild<LLButton>("builder_gdocs_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onBuilderGoogleDocs(); });
+    getChild<LLButton>("builder_opendoc_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        const std::string url = FSRPAssist::instance().getProfile(mBuilderPid)["doc_url"].asString();
+        if (!url.empty()) LLWeb::loadURLExternal(url);
+    });
+
+    // settings
+    getChild<LLButton>("api_key_save_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeySave(); });
+    getChild<LLButton>("api_key_clear_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeyClear(); });
+    getChild<LLButton>("api_key_test_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeyTest(); });
+
+    getChild<LLLineEditor>("watch_input")->setText(
+        [&rp]() { std::string s; for (const auto& w : rp.watchList()) s += (s.empty() ? "" : ", ") + w; return s; }());
+
+    mEngineConnection = rp.setChangedCallback([this](U32 what) { onEngineChanged(what); });
+    refreshAll();
+    return true;
+}
+
+void FSFloaterRPAssist::onOpen(const LLSD& key)
+{
+    FSRPAssist::instance().init();
+    refreshAll();
+}
+
+void FSFloaterRPAssist::onEngineChanged(U32 what)
+{
+    if (what & (FSRPAssist::CHANGED_SCENE | FSRPAssist::CHANGED_PROFILES)) refreshTop();
+    if (what & FSRPAssist::CHANGED_SCENE) refreshScene();
+    if (what & FSRPAssist::CHANGED_ALERT)
+    {
+        refreshAlert();
+        // your turn: show the Draft tab
+        const S32 id = FSRPAssist::instance().alert().id;
+        if (id && id != mLastAlertShown && gSavedSettings.getBOOL("RPAssistOpenOnAlert"))
+        {
+            getChild<LLTabContainer>("rp_tabs")->selectTabByName("draft_tab");
+        }
+        if (id) mLastAlertShown = id;
+    }
+    if (what & FSRPAssist::CHANGED_DRAFT) refreshDraft();
+    if (what & FSRPAssist::CHANGED_HIGHLIGHTS) refreshHighlights();
+    if (what & FSRPAssist::CHANGED_PROFILES)
+    {
+        refreshProfiles();
+        refreshSources();
+        refreshBuilderLists();
+    }
+    if (what & FSRPAssist::CHANGED_STATUS)
+    {
+        refreshSettings();
+        refreshTop();
+    }
+    refreshStatus();
+}
+
+void FSFloaterRPAssist::refreshAll()
+{
+    refreshTop();
+    refreshScene();
+    refreshAlert();
+    refreshDraft();
+    refreshHighlights();
+    refreshProfiles();
+    refreshSources();
+    refreshSettings();
+    refreshBuilderLists();
+    refreshStatus();
+}
+
+void FSFloaterRPAssist::setLocalStatus(const std::string& text)
+{
+    mLocalStatus = text;
+    refreshStatus();
+}
+
+void FSFloaterRPAssist::refreshStatus()
+{
+    const FSRPAssist& rp = FSRPAssist::instance();
+    std::string s = rp.status();
+    if (s.empty()) s = mLocalStatus;
+    if (s.empty() && !rp.hasApiKey()) s = "Add your Anthropic API key on the Settings tab to draft with Claude.";
+    mStatusText->setText(s);
+}
+
+// ---------------------------------------------------------------------------- top bar
+
+void FSFloaterRPAssist::refreshTop()
+{
+    const FSRPAssist& rp = FSRPAssist::instance();
+    const LLSD current = rp.currentProfile();
+    const std::string current_label = current.isMap() ? current["label"].asString() : "none";
+
+    mCharacterCombo->removeall();
+    mCharacterCombo->add("Auto by region (" + current_label + ")", LLSD(""));
+    for (const LLSD& p : rp.listProfiles())
+    {
+        mCharacterCombo->add(p["label"].asString(), LLSD(p["id"].asString()));
+    }
+    mCharacterCombo->selectByValue(LLSD(rp.manualProfileId()));
+
+    mRegionText->setText(rp.region().empty() ? std::string("Region: ?") : "Region: " + rp.region());
+    mTestModeCheck->set(rp.testMode());
+    mRpHereCheck->set(rp.rpActive());
+    mRpHereCheck->setEnabled(!rp.region().empty());
+    mTestPanel->setVisible(rp.testMode());
+}
+
+void FSFloaterRPAssist::onCharacterSelect()
+{
+    FSRPAssist::instance().selectProfile(mCharacterCombo->getValue().asString());
+}
+
+// ---------------------------------------------------------------------------- scene
+
+void FSFloaterRPAssist::refreshScene()
+{
+    const FSRPAssist& rp = FSRPAssist::instance();
+    mSceneLog->clear();
+    const LLColor4 dim(0.6f, 0.6f, 0.6f, 1.f);
+    const LLColor4 mine(0.55f, 0.75f, 1.0f, 1.f);
+    const LLColor4 text_col(0.92f, 0.92f, 0.92f, 1.f);
+    std::vector<const FSRPAssist::Entry*> entries = rp.windowEntries();
+    const size_t start = entries.size() > 300 ? entries.size() - 300 : 0;
+    bool first = true;
+    std::set<std::string> speakers;
+    for (size_t i = start; i < entries.size(); ++i)
+    {
+        const FSRPAssist::Entry& e = *entries[i];
+        if (!e.me) speakers.insert(e.speaker);
+        const std::string stamp = "[" + FSRPAssist::formatEntry(e).substr(1, 5) + "] ";
+        mSceneLog->appendText(stamp, !first, colored(dim));
+        first = false;
+        if (e.ooc)
+        {
+            mSceneLog->appendText(FSRPAssist::formatEntry(e, false) + "  (OOC)", false, colored(dim));
+            continue;
+        }
+        const std::string who = e.me ? "(you) " + e.speaker : e.speaker;
+        mSceneLog->appendText(who, false, colored(e.me ? mine : speakerColor(e.speaker)));
+        const std::string sep = !e.emote ? ": " : (e.text.rfind("'", 0) == 0 ? "" : " ");
+        mSceneLog->appendText(sep + e.text, false, colored(text_col));
+    }
+    if (first)
+    {
+        mSceneLog->appendText(rp.rpActive()
+            ? "Waiting for local chat. Posts within range show up here."
+            : "RP is off in this region, so local chat isn't followed and there are no turn alerts. "
+              "Tick \"RP here\" (or type /rp in chat) when a scene starts.", false, colored(dim));
+    }
+    mSceneLog->setCursorAndScrollToEnd();
+
+    std::string line;
+    const std::set<std::string> active = rp.activeParticipants(LLDate::now().secondsSinceEpoch());
+    line = active.empty() ? std::string("No one else has posted in the last 20 minutes.") : "In scene: " + joinNames(active);
+    if (rp.hasPosted())
+    {
+        line += rp.postedSince().empty() ? std::string("   |   No one has posted since you.")
+                                         : "   |   Posted since you: " + joinNames(rp.postedSince());
+    }
+    mParticipantsText->setText(line);
+
+    const std::string keep = mRecapCombo->getValue().asString();
+    mRecapCombo->removeall();
+    for (const auto& s : speakers) mRecapCombo->add(s, LLSD(s));
+    if (!keep.empty()) mRecapCombo->selectByValue(LLSD(keep));
+}
+
+void FSFloaterRPAssist::refreshAlert()
+{
+    const FSRPAssist::Alert& a = FSRPAssist::instance().alert();
+    mAlertPanel->setVisible(a.id != 0);
+    if (a.id) mAlertText->setText("[" + a.time + "] " + a.reason);
+}
+
+void FSFloaterRPAssist::onTestPost(bool me)
+{
+    LLLineEditor* text = getChild<LLLineEditor>("test_text");
+    FSRPAssist::instance().testAddLine(getChild<LLLineEditor>("test_speaker")->getText(), text->getText(), me,
+                                       getChild<LLCheckBoxCtrl>("test_emote")->get());
+    text->clear();
+}
+
+void FSFloaterRPAssist::onPartnerReply()
+{
+    FSRPAssist::instance().partnerReply(getChild<LLLineEditor>("test_partners")->getText(),
+                                        getChild<LLLineEditor>("test_direction")->getText(),
+                                        getChild<LLComboBox>("test_length")->getValue().asString(),
+                                        getChild<LLComboBox>("test_count")->getValue().asInteger());
+}
+
+// ---------------------------------------------------------------------------- drafting
+
+void FSFloaterRPAssist::refreshDraft()
+{
+    const std::vector<FSRPAssist::DisplayItem>& display = FSRPAssist::instance().display();
+    mOptionsList->deleteAllItems();
+    mOptionIndex.clear();
+    S32 first_new_row = -1;
+    for (size_t d = 0; d < display.size(); ++d)
+    {
+        const FSRPAssist::DisplayItem& item = display[d];
+        if (item.user)
+        {
+            if (LLScrollListItem* row = mOptionsList->addSimpleElement("> " + item.text))
+            {
+                row->setEnabled(false);
+            }
+            mOptionIndex.emplace_back(-1, -1);
+            continue;
+        }
+        for (size_t k = 0; k < item.options.size(); ++k)
+        {
+            if (d >= mShownDisplayCount && first_new_row < 0) first_new_row = (S32)mOptionIndex.size();
+            mOptionsList->addSimpleElement(llformat("    %d. ", (S32)k + 1) + item.options[k].label);
+            mOptionIndex.emplace_back((S32)d, (S32)k);
+        }
+    }
+    if (display.empty())
+    {
+        mPostEditor->clear();
+    }
+    else if (first_new_row >= 0)
+    {
+        // a new round of options arrived: show its first option
+        mOptionsList->selectNthItem(first_new_row);
+        mOptionsList->scrollToShowSelected();
+        onOptionSelect();
+    }
+    mShownDisplayCount = display.size();
+    getChild<LLButton>("draft_btn")->setEnabled(!FSRPAssist::instance().busy());
+    getChild<LLButton>("refine_btn")->setEnabled(!FSRPAssist::instance().busy() && !display.empty());
+}
+
+void FSFloaterRPAssist::onOptionSelect()
+{
+    const S32 row = mOptionsList->getFirstSelectedIndex();
+    if (row < 0 || row >= (S32)mOptionIndex.size()) return;
+    const auto [d, k] = mOptionIndex[row];
+    const std::vector<FSRPAssist::DisplayItem>& display = FSRPAssist::instance().display();
+    if (d < 0 || d >= (S32)display.size() || k < 0 || k >= (S32)display[d].options.size()) return;
+    mPostEditor->setText(display[d].options[k].text);
+}
+
+void FSFloaterRPAssist::onDraft()
+{
+    setLocalStatus("");
+    FSRPAssist::instance().draft(getChild<LLLineEditor>("draft_notes")->getText(),
+                                 getChild<LLComboBox>("draft_length")->getValue().asString());
+    refreshDraft();
+}
+
+void FSFloaterRPAssist::onRefine()
+{
+    LLLineEditor* input = getChild<LLLineEditor>("refine_input");
+    const std::string text = input->getText();
+    if (text.empty()) return;
+    FSRPAssist::instance().refine(text);
+    input->clear();
+    refreshDraft();
+}
+
+void FSFloaterRPAssist::onSendInWorld()
+{
+    FSRPAssist::instance().sendInWorld(mPostEditor->getText(), mSendMode->getValue().asString());
+}
+
+void FSFloaterRPAssist::onPostTest()
+{
+    const std::string text = mPostEditor->getText();
+    if (text.empty()) return;
+    const std::string mode = mSendMode->getValue().asString();
+    const bool emote = mode == "emote" || (mode != "say" && (std::islower((unsigned char)text[0]) || text[0] == '\''));
+    FSRPAssist::instance().testAddLine("", text, true, emote);
+}
+
+void FSFloaterRPAssist::onCopyPost()
+{
+    const LLWString w = utf8str_to_wstring(mPostEditor->getText());
+    LLClipboard::instance().copyToClipboard(w, 0, (S32)w.size());
+    setLocalStatus("Copied.");
+}
+
+// ---------------------------------------------------------------------------- highlights
+
+void FSFloaterRPAssist::refreshHighlights()
+{
+    const FSRPAssist& rp = FSRPAssist::instance();
+    mHighlightsLog->clear();
+    const LLColor4 dim(0.6f, 0.6f, 0.6f, 1.f);
+    const LLColor4 star(1.0f, 0.85f, 0.35f, 1.f);
+    const LLColor4 text_col(0.92f, 0.92f, 0.92f, 1.f);
+    bool first = true;
+    S32 shown = 0;
+    for (auto it = rp.highlights().rbegin(); it != rp.highlights().rend() && shown < 25; ++it, ++shown)
+    {
+        const FSRPAssist::Highlight& h = *it;
+        mHighlightsLog->appendText("[" + h.time + "] ", !first, colored(dim));
+        first = false;
+        mHighlightsLog->appendText(h.speaker, false, colored(speakerColor(h.speaker)));
+        if (h.recap) mHighlightsLog->appendText("  (recap)", false, colored(dim));
+        if (h.for_you) mHighlightsLog->appendText("  * involves you", false, colored(star));
+        for (const std::string& b : h.bullets)
+        {
+            mHighlightsLog->appendText("   - " + b, true, colored(text_col));
+        }
+    }
+    if (first)
+    {
+        mHighlightsLog->appendText(rp.watchList().empty()
+            ? "Add names to watch, and each of their in-character posts is summarised here."
+            : "Nothing yet. Posts from the people you watch are summarised here.", false, colored(dim));
+    }
+    if (rp.highlightsBusy()) mHighlightsLog->appendText("Summarising...", true, colored(dim));
+}
+
+// ---------------------------------------------------------------------------- characters
+
+void FSFloaterRPAssist::refreshProfiles()
+{
+    const std::vector<LLSD> profiles = FSRPAssist::instance().listProfiles();
+    mProfileList->deleteAllItems();
+    bool found = false;
+    for (const LLSD& p : profiles)
+    {
+        mProfileList->addSimpleElement(p["label"].asString() + (p["temp"].asBoolean() ? std::string("  (test)")
+                                       : p["draft"].asBoolean() ? std::string("  (draft)") : std::string()),
+                                       ADD_BOTTOM, LLSD(p["id"].asString()));
+        if (p["id"].asString() == mEditPid) found = true;
+    }
+    if (found)
+    {
+        mProfileList->selectByValue(LLSD(mEditPid));
+    }
+    else if (!mEditPid.empty())
+    {
+        mEditPid.clear();
+        loadProfileFields(LLSD());
+    }
+}
+
+void FSFloaterRPAssist::onProfileSelect()
+{
+    mEditPid = mProfileList->getSelectedValue().asString();
+    loadProfileFields(FSRPAssist::instance().getProfile(mEditPid));
+    mViewSid.clear();
+    mSourceText->clear();
+    refreshSources();
+}
+
+void FSFloaterRPAssist::loadProfileFields(const LLSD& p)
+{
+    getChild<LLLineEditor>("f_label")->setText(p["label"].asString());
+    getChild<LLLineEditor>("f_character_name")->setText(p["character_name"].asString());
+    getChild<LLLineEditor>("f_aliases")->setText(listToCsv(p["aliases"]));
+    getChild<LLTextEditor>("f_regions")->setText(listToLines(p["regions"]));
+    getChild<LLComboBox>("f_default_length")->selectByValue(LLSD(p.has("default_length") ? p["default_length"].asString() : std::string("medium")));
+    getChild<LLSpinCtrl>("f_num_options")->set((F32)(p.has("num_options") ? p["num_options"].asInteger() : 3));
+    getChild<LLTextEditor>("f_style_notes")->setText(p["style_notes"].asString());
+    getChild<LLTextEditor>("f_notes")->setText(p["notes"].asString());
+    getChild<LLLineEditor>("f_titler_title")->setText(p["titler_title"].asString());
+    getChild<LLTextEditor>("f_titler_lines")->setText(p["titler_lines"].asString());
+}
+
+void FSFloaterRPAssist::onProfileNew()
+{
+    mEditPid.clear();
+    mProfileList->deselectAllItems();
+    loadProfileFields(LLSD());
+    refreshSources();
+    setLocalStatus("New character: fill in the fields, then Save.");
+}
+
+void FSFloaterRPAssist::onProfileSave()
+{
+    LLSD f;
+    if (!mEditPid.empty()) f["id"] = mEditPid;
+    f["label"] = getChild<LLLineEditor>("f_label")->getText();
+    f["character_name"] = getChild<LLLineEditor>("f_character_name")->getText();
+    f["aliases"] = getChild<LLLineEditor>("f_aliases")->getText();
+    f["regions"] = getChild<LLTextEditor>("f_regions")->getText();
+    f["default_length"] = getChild<LLComboBox>("f_default_length")->getValue().asString();
+    f["num_options"] = (S32)getChild<LLSpinCtrl>("f_num_options")->get();
+    f["style_notes"] = getChild<LLTextEditor>("f_style_notes")->getText();
+    f["notes"] = getChild<LLTextEditor>("f_notes")->getText();
+    f["titler_title"] = getChild<LLLineEditor>("f_titler_title")->getText();
+    f["titler_lines"] = getChild<LLTextEditor>("f_titler_lines")->getText();
+    try
+    {
+        LLSD saved = FSRPAssist::instance().saveProfile(f);
+        mEditPid = saved["id"].asString();
+        refreshProfiles();
+        setLocalStatus("Saved " + saved["label"].asString() + ".");
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(std::string("Couldn't save: ") + e.what());
+    }
+}
+
+void FSFloaterRPAssist::onProfileDelete()
+{
+    if (mEditPid.empty()) return;
+    const std::string pid = mEditPid;
+    const std::string label = getChild<LLLineEditor>("f_label")->getText();
+    LLHandle<LLFloater> handle = getHandle();
+    LLNotificationsUtil::add("GenericAlertYesCancel",
+        LLSD().with("MESSAGE", "Delete the character \"" + label + "\" and all its sources? This can't be undone."),
+        LLSD(),
+        [handle, pid](const LLSD& notification, const LLSD& response)
+        {
+            if (LLNotificationsUtil::getSelectedOption(notification, response) != 0) return false;
+            FSRPAssist::instance().deleteProfile(pid);
+            if (auto* floater = static_cast<FSFloaterRPAssist*>(handle.get()))
+            {
+                floater->mEditPid.clear();
+                floater->loadProfileFields(LLSD());
+                floater->refreshProfiles();
+                floater->refreshSources();
+            }
+            return false;
+        });
+}
+
+void FSFloaterRPAssist::onProfileImport()
+{
+    (new RPAssistFilePicker(getHandle(), PICK_IMPORT, true))->getFile();
+}
+
+void FSFloaterRPAssist::onFilesPicked(EPick what, const std::vector<std::string>& files)
+{
+    if (what == PICK_EXPORT)
+    {
+        try
+        {
+            FSRPAssist::instance().exportScene(files[0], gSavedSettings.getBOOL("RPAssistExportOOC"));
+            setLocalStatus("Scene saved to " + files[0]);
+        }
+        catch (const std::exception& e)
+        {
+            setLocalStatus(e.what());
+        }
+        return;
+    }
+    if (what == PICK_IMPORT)
+    {
+        std::string report;
+        FSRPAssist::instance().importProfiles(files, report);
+        refreshProfiles();
+        setLocalStatus(report);
+        return;
+    }
+    if (mEditPid.empty())
+    {
+        setLocalStatus("Pick a character on the Characters tab first.");
+        return;
+    }
+    try
+    {
+        for (const std::string& f : files) FSRPAssist::instance().addSourceFile(mEditPid, f);
+        setLocalStatus("File added.");
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+    refreshSources();
+}
+
+// ---------------------------------------------------------------------------- sources
+
+void FSFloaterRPAssist::refreshSources()
+{
+    const std::string keep = selectedSourceId();
+    mSourceList->deleteAllItems();
+    LLSD p = mEditPid.empty() ? LLSD() : FSRPAssist::instance().getProfile(mEditPid);
+    getChild<LLTextBox>("sources_for_text")->setText(p.isMap()
+        ? "Sources for " + p["label"].asString() + " (character sheets, sim lore, notes)"
+        : std::string("Pick a character on the Characters tab to see its sources."));
+    if (!p.isMap()) return;
+    for (const auto& s : llsd::inArray(p["sources"]))
+    {
+        LLSD row;
+        row["value"] = s["id"].asString();
+        row["columns"][0]["column"] = "title";
+        row["columns"][0]["value"] = s["title"].asString();
+        row["columns"][1]["column"] = "type";
+        row["columns"][1]["value"] = s["type"].asString();
+        row["columns"][2]["column"] = "chars";
+        row["columns"][2]["value"] = llformat("%d", (S32)s["text"].asString().size());
+        row["columns"][3]["column"] = "status";
+        row["columns"][3]["value"] = s["error"].asString().empty() ? std::string("ok") : s["error"].asString();
+        mSourceList->addElement(row);
+    }
+    if (!keep.empty()) mSourceList->selectByValue(LLSD(keep));
+}
+
+std::string FSFloaterRPAssist::selectedSourceId() const
+{
+    return mSourceList ? mSourceList->getSelectedValue().asString() : std::string();
+}
+
+void FSFloaterRPAssist::onSourceView()
+{
+    const std::string sid = selectedSourceId();
+    LLSD p = FSRPAssist::instance().getProfile(mEditPid);
+    for (const auto& s : llsd::inArray(p["sources"]))
+    {
+        if (s["id"].asString() != sid) continue;
+        mViewSid = sid;
+        mSourceText->setText(s["text"].asString());
+        setLocalStatus("Editing \"" + s["title"].asString() + "\". Change the text, then Save text.");
+        return;
+    }
+}
+
+void FSFloaterRPAssist::onSourceRefresh()
+{
+    const std::string sid = selectedSourceId();
+    if (mEditPid.empty() || sid.empty()) return;
+    setLocalStatus("Fetching...");
+    LLHandle<LLFloater> handle = getHandle();
+    FSRPAssist::instance().refreshSource(mEditPid, sid, [handle](bool, const std::string& msg)
+    {
+        if (auto* floater = static_cast<FSFloaterRPAssist*>(handle.get())) floater->setLocalStatus(msg);
+    });
+}
+
+void FSFloaterRPAssist::onSourceRemove()
+{
+    const std::string sid = selectedSourceId();
+    if (mEditPid.empty() || sid.empty()) return;
+    FSRPAssist::instance().removeSource(mEditPid, sid);
+    if (mViewSid == sid)
+    {
+        mViewSid.clear();
+        mSourceText->clear();
+    }
+}
+
+void FSFloaterRPAssist::onSourceAddUrl()
+{
+    LLLineEditor* url = getChild<LLLineEditor>("src_url");
+    if (mEditPid.empty())
+    {
+        setLocalStatus("Pick a character on the Characters tab first.");
+        return;
+    }
+    if (url->getText().empty()) return;
+    setLocalStatus("Fetching " + url->getText() + " ...");
+    LLHandle<LLFloater> handle = getHandle();
+    FSRPAssist::instance().addSourceUrl(mEditPid, url->getText(), "", [handle](bool ok, const std::string& msg)
+    {
+        if (auto* floater = static_cast<FSFloaterRPAssist*>(handle.get()))
+        {
+            floater->setLocalStatus(msg);
+            if (ok) floater->getChild<LLLineEditor>("src_url")->clear();
+        }
+    });
+}
+
+void FSFloaterRPAssist::onSourceAddPaste()
+{
+    if (mEditPid.empty())
+    {
+        setLocalStatus("Pick a character on the Characters tab first.");
+        return;
+    }
+    try
+    {
+        FSRPAssist::instance().addSourceText(mEditPid, getChild<LLLineEditor>("src_title")->getText(), mSourceText->getText());
+        getChild<LLLineEditor>("src_title")->clear();
+        mSourceText->clear();
+        mViewSid.clear();
+        setLocalStatus("Pasted text added.");
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onSourceAddFile()
+{
+    if (mEditPid.empty())
+    {
+        setLocalStatus("Pick a character on the Characters tab first.");
+        return;
+    }
+    (new RPAssistFilePicker(getHandle(), PICK_SOURCE_FILE, true))->getFile();
+}
+
+void FSFloaterRPAssist::onSourceSaveText()
+{
+    if (mEditPid.empty() || mViewSid.empty())
+    {
+        setLocalStatus("Select a source and click View / edit first. To add new text, use Add pasted text.");
+        return;
+    }
+    FSRPAssist::instance().updateSourceText(mEditPid, mViewSid, mSourceText->getText());
+    setLocalStatus("Source text saved.");
+}
+
+// ---------------------------------------------------------------------------- character builder
+
+void FSFloaterRPAssist::refreshBuilderLists()
+{
+    LLComboBox* sel = getChild<LLComboBox>("builder_select");
+    LLComboBox* lore = getChild<LLComboBox>("builder_lore");
+    const std::string keep_lore = lore->getValue().asString();
+    sel->removeall();
+    lore->removeall();
+    sel->add("New character", LLSD(""));
+    lore->add("Setting lore: none", LLSD(""));
+    for (const LLSD& p : FSRPAssist::instance().listProfiles())
+    {
+        const std::string id = p["id"].asString();
+        sel->add(p["label"].asString() + (p["draft"].asBoolean() ? std::string("  (draft)") : std::string()), LLSD(id));
+        if (p["sources"].isArray() && p["sources"].size() > 0) lore->add("Lore from " + p["label"].asString(), LLSD(id));
+    }
+    sel->selectByValue(LLSD(mBuilderPid));
+    lore->selectByValue(LLSD(keep_lore));
+    const LLSD cur = mBuilderPid.empty() ? LLSD() : FSRPAssist::instance().getProfile(mBuilderPid);
+    getChild<LLButton>("builder_opendoc_btn")->setEnabled(cur.isMap() && !cur["doc_url"].asString().empty());
+    getChild<LLButton>("builder_export_btn")->setEnabled(cur.isMap());
+    getChild<LLButton>("builder_undo_btn")->setEnabled(mBuilderUndo.isMap());
+    getChild<LLButton>("builder_develop_btn")->setEnabled(!FSRPAssist::instance().builderBusy());
+}
+
+void FSFloaterRPAssist::loadSheet(const LLSD& sheet)
+{
+    for (const auto& f : FSRPAssist::sheetFields())
+    {
+        if (LLUICtrl* ctrl = findChild<LLUICtrl>("b_" + f.first)) ctrl->setValue(LLSD(sheet[f.first].asString()));
+    }
+}
+
+LLSD FSFloaterRPAssist::sheetFromFields() const
+{
+    LLSD sheet = LLSD::emptyMap();
+    for (const auto& f : FSRPAssist::sheetFields())
+    {
+        if (LLUICtrl* ctrl = findChild<LLUICtrl>("b_" + f.first)) sheet[f.first] = ctrl->getValue().asString();
+    }
+    return sheet;
+}
+
+void FSFloaterRPAssist::onBuilderSelect()
+{
+    mBuilderPid = getChild<LLComboBox>("builder_select")->getValue().asString();
+    mBuilderUndo = LLSD();
+    loadSheet(mBuilderPid.empty() ? LLSD::emptyMap() : FSRPAssist::instance().sheetFor(mBuilderPid));
+    // a character's own sources are the natural lore for it
+    LLSD p = FSRPAssist::instance().getProfile(mBuilderPid);
+    if (p.isMap() && p["sources"].isArray() && p["sources"].size() > 0)
+    {
+        getChild<LLComboBox>("builder_lore")->selectByValue(LLSD(mBuilderPid));
+    }
+    refreshBuilderLists();
+}
+
+void FSFloaterRPAssist::onBuilderDevelop()
+{
+    LLLineEditor* ask = getChild<LLLineEditor>("builder_ask");
+    const LLSD sheet = sheetFromFields();
+    mBuilderUndo = sheet;
+    LLHandle<LLFloater> handle = getHandle();
+    getChild<LLButton>("builder_develop_btn")->setEnabled(false);
+    FSRPAssist::instance().developCharacter(sheet, ask->getText(), getChild<LLComboBox>("builder_lore")->getValue().asString(),
+        [handle](bool ok, const LLSD& result, const std::string& message)
+    {
+        auto* floater = static_cast<FSFloaterRPAssist*>(handle.get());
+        if (!floater) return;
+        if (ok)
+        {
+            floater->loadSheet(result);
+            floater->getChild<LLLineEditor>("builder_ask")->clear();
+            floater->setLocalStatus(message.empty() ? std::string("Updated. Undo puts back the previous version.") : message);
+        }
+        else
+        {
+            floater->mBuilderUndo = LLSD();
+            floater->setLocalStatus("Character builder: " + message);
+        }
+        floater->refreshBuilderLists();
+    });
+    setLocalStatus("Claude is working on the character...");
+}
+
+void FSFloaterRPAssist::onBuilderUndo()
+{
+    if (!mBuilderUndo.isMap()) return;
+    loadSheet(mBuilderUndo);
+    mBuilderUndo = LLSD();
+    refreshBuilderLists();
+    setLocalStatus("Put back the previous version.");
+}
+
+void FSFloaterRPAssist::onBuilderSave(bool use_in_rp)
+{
+    try
+    {
+        LLSD p = FSRPAssist::instance().saveSheet(mBuilderPid, sheetFromFields(), use_in_rp);
+        mBuilderPid = p["id"].asString();
+        refreshBuilderLists();
+        refreshProfiles();
+        if (!use_in_rp)
+        {
+            setLocalStatus("Draft saved. It isn't used in any sim until you click Use in RP.");
+            return;
+        }
+        const std::string regions = getChild<LLUICtrl>("b_regions")->getValue().asString();
+        const bool here = FSRPAssist::instance().currentProfile()["id"].asString() == mBuilderPid;
+        setLocalStatus(here ? p["character_name"].asString() + " is ready and active here."
+                     : regions.empty() ? p["character_name"].asString() + " is ready. Add regions, or pick it at the top to use it here."
+                     : p["character_name"].asString() + " is ready for: " + regions + ". Pick it at the top to use it elsewhere.");
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onBuilderExport()
+{
+    try
+    {
+        FSRPAssist::instance().saveSheet(mBuilderPid, sheetFromFields(), false);
+        setLocalStatus("Saved to " + FSRPAssist::instance().exportSheet(mBuilderPid));
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onBuilderGoogleDocs()
+{
+    const LLWString w = utf8str_to_wstring(FSRPAssist::formatSheet(sheetFromFields()));
+    LLClipboard::instance().copyToClipboard(w, 0, (S32)w.size());
+    LLWeb::loadURLExternal("https://docs.new");
+    setLocalStatus("Copied. Paste it into the new Google Doc (Ctrl+V). Or ask Claude to save it to your Google Drive.");
+}
+
+// ---------------------------------------------------------------------------- settings
+
+void FSFloaterRPAssist::refreshSettings()
+{
+    const FSRPAssist& rp = FSRPAssist::instance();
+    mApiKeyStatus->setText(rp.hasApiKey()
+        ? std::string("A key is saved, stored encrypted on this PC.")
+        : std::string("No key yet. Create one at console.anthropic.com (API keys)."));
+    getChild<LLTextBox>("data_dir_text")->setText("Characters and chat logs are stored on this PC in " + rp.dataDir());
+}
+
+void FSFloaterRPAssist::onApiKeySave()
+{
+    LLLineEditor* input = getChild<LLLineEditor>("api_key_input");
+    std::string key = input->getText();
+    LLStringUtil::trim(key);
+    if (key.empty()) return;
+    FSRPAssist::instance().setApiKey(key);
+    input->clear();
+    setLocalStatus("API key saved.");
+}
+
+void FSFloaterRPAssist::onApiKeyClear()
+{
+    FSRPAssist::instance().clearApiKey();
+    setLocalStatus("API key removed from this PC.");
+}
+
+void FSFloaterRPAssist::onApiKeyTest()
+{
+    setLocalStatus("Testing the key...");
+    LLHandle<LLFloater> handle = getHandle();
+    FSRPAssist::instance().testApiKey([handle](bool, const std::string& msg)
+    {
+        if (auto* floater = static_cast<FSFloaterRPAssist*>(handle.get())) floater->setLocalStatus(msg);
+    });
+}
