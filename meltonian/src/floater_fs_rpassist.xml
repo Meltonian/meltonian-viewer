@@ -178,6 +178,38 @@
       </text>
     </panel>
 
+    <!-- ===================================================== Looks -->
+    <panel name="looks_tab" label="Looks" follows="all" layout="topleft">
+      <text name="looks_for" follows="left|right|top" layout="topleft" left="6" top="8" width="500" height="16" font="SansSerifBold" use_ellipses="true" />
+      <button name="look_organizer_btn" follows="right|top" layout="topleft" left="520" top="4" width="132" height="20" label="Outfit organizer..."
+        tool_tip="All your outfits by sim, character and look, with search and renaming" />
+      <text name="l_look_tag" follows="left|top" layout="topleft" left="6" top="34" width="54" height="16">Sim tag</text>
+      <line_editor name="look_tag" follows="left|top" layout="topleft" left="60" top="30" width="80" height="20" max_length_bytes="30" label="GoT"
+        tool_tip="Short tag for the sim this character plays in. Outfits named [GoT] ... belong to it; untagged ones count everywhere." />
+      <text name="l_look_name" follows="left|top" layout="topleft" left="152" top="34" width="102" height="16">Name in outfits</text>
+      <line_editor name="look_name" follows="left|top" layout="topleft" left="256" top="30" width="150" height="20" max_length_bytes="60"
+        tool_tip="The name your outfit folders use for this character. Leave empty to use the character name." />
+      <button name="look_save_btn" follows="left|top" layout="topleft" left="412" top="30" width="60" height="20" label="Save" />
+      <check_box name="looks_all" follows="right|top" layout="topleft" left="490" top="32" width="160" height="16" label="Show all sims" />
+      <scroll_list name="looks_list" follows="all" layout="topleft" left="4" top="58" width="648" height="300"
+        column_padding="4" draw_heading="true" multi_select="false" commit_on_selection_change="true">
+        <column name="def" label="" width="20" />
+        <column name="kind" label="Kind" width="70" />
+        <column name="look" label="Look" dynamicwidth="true" />
+        <column name="tag" label="Sim" width="90" />
+      </scroll_list>
+      <button name="look_wear_btn" follows="left|bottom" layout="topleft" left="4" top="364" width="90" height="20" label="Wear"
+        tool_tip="Full looks replace what you're wearing (HUDs and kept items stay on); add-ons are added" />
+      <button name="look_add_btn" follows="left|bottom" layout="topleft" left="98" top="364" width="70" height="20" label="Add"
+        tool_tip="Add this outfit's items without taking anything off" />
+      <button name="look_off_btn" follows="left|bottom" layout="topleft" left="172" top="364" width="80" height="20" label="Take off" />
+      <button name="look_default_btn" follows="left|bottom" layout="topleft" left="256" top="364" width="110" height="20" label="Make default"
+        tool_tip="Put this look on when you pick this character (Settings: wear default look)" />
+      <check_box name="look_auto" control_name="RPAssistWearDefaultLook" follows="left|bottom" layout="topleft" left="374" top="366" width="276" height="16"
+        label="Wear the default look when I pick this character" />
+      <text name="looks_hint" follows="left|right|bottom" layout="topleft" left="6" top="392" width="644" height="60" word_wrap="true">Name outfits in My Outfits like [GoT] Ulisso - Court for a full look, or [GoT] Ulisso + Longsword for an add-on (weapons, hair, cloaks). Untagged outfits count in every sim. In chat: /look lists them, /look Battle wears one, /look off Longsword takes an add-on off. HUDs and anything named in Settings (Keep worn) stay on when you change looks.</text>
+    </panel>
+
     <!-- ===================================================== Builder -->
     <panel name="builder_tab" label="Builder" follows="all" layout="topleft">
       <combo_box name="builder_select" follows="left|top" layout="topleft" left="4" top="6" width="230" height="20"
@@ -283,68 +315,82 @@
 
     <!-- ===================================================== Settings -->
     <panel name="settings_tab" label="Settings" follows="all" layout="topleft">
-      <text name="l_api_key" follows="left|top" layout="topleft" left="8" top="10" width="130" height="16">Anthropic API key</text>
-      <line_editor name="api_key_input" follows="left|top" layout="topleft" left="140" top="6" width="280" height="20"
-        is_password="true" label="sk-ant-..." />
-      <button name="api_key_save_btn" follows="left|top" layout="topleft" left="426" top="6" width="64" height="20" label="Save" />
-      <button name="api_key_clear_btn" follows="left|top" layout="topleft" left="494" top="6" width="64" height="20" label="Remove" />
-      <button name="api_key_test_btn" follows="left|top" layout="topleft" left="562" top="6" width="64" height="20" label="Test" />
-      <text name="api_key_status" follows="left|right|top" layout="topleft" left="140" top="30" width="510" height="16" use_ellipses="true" />
+      <scroll_container name="settings_scroll" follows="all" layout="topleft" left="0" top="0" width="656" height="458"
+        reserve_scroll_corner="false" border="false">
+        <panel name="settings_inner" follows="left|top|right" layout="topleft" left="0" top="0" width="640" height="544">
+        <text name="l_api_key" follows="left|top" layout="topleft" left="8" top="10" width="130" height="16">Anthropic API key</text>
+        <line_editor name="api_key_input" follows="left|top" layout="topleft" left="140" top="6" width="280" height="20"
+          is_password="true" label="sk-ant-..." />
+        <button name="api_key_save_btn" follows="left|top" layout="topleft" left="426" top="6" width="64" height="20" label="Save" />
+        <button name="api_key_clear_btn" follows="left|top" layout="topleft" left="494" top="6" width="64" height="20" label="Remove" />
+        <button name="api_key_test_btn" follows="left|top" layout="topleft" left="562" top="6" width="64" height="20" label="Test" />
+        <text name="api_key_status" follows="left|right|top" layout="topleft" left="140" top="30" width="510" height="16" use_ellipses="true" />
 
-      <text name="l_model" follows="left|top" layout="topleft" left="8" top="58" width="130" height="16">Model</text>
-      <line_editor name="model_input" control_name="RPAssistModel" follows="left|top" layout="topleft" left="140" top="54" width="200" height="20" />
-      <text name="l_tokens" follows="left|top" layout="topleft" left="356" top="58" width="80" height="16">Max tokens</text>
-      <spinner name="max_tokens" control_name="RPAssistMaxTokens" follows="left|top" layout="topleft" left="436" top="54" width="90" height="20"
-        decimal_digits="0" increment="100" min_val="256" max_val="8000" label_width="0" />
+        <text name="l_model" follows="left|top" layout="topleft" left="8" top="58" width="130" height="16">Model</text>
+        <line_editor name="model_input" control_name="RPAssistModel" follows="left|top" layout="topleft" left="140" top="54" width="200" height="20" />
+        <text name="l_tokens" follows="left|top" layout="topleft" left="356" top="58" width="80" height="16">Max tokens</text>
+        <spinner name="max_tokens" control_name="RPAssistMaxTokens" follows="left|top" layout="topleft" left="436" top="54" width="90" height="20"
+          decimal_digits="0" increment="100" min_val="256" max_val="8000" label_width="0" />
 
-      <text name="l_post_via" follows="left|top" layout="topleft" left="8" top="86" width="130" height="16">Send in world via</text>
-      <combo_box name="post_via_combo" control_name="RPAssistPostVia" follows="left|top" layout="topleft" left="140" top="82" width="330" height="20">
-        <combo_item name="titler" value="titler">RP titler v2 (your character's name)</combo_item>
-        <combo_item name="avatar" value="avatar">My avatar (your own name)</combo_item>
-      </combo_box>
+        <text name="l_post_via" follows="left|top" layout="topleft" left="8" top="86" width="130" height="16">Send in world via</text>
+        <combo_box name="post_via_combo" control_name="RPAssistPostVia" follows="left|top" layout="topleft" left="140" top="82" width="330" height="20">
+          <combo_item name="titler" value="titler">RP titler v2 (your character's name)</combo_item>
+          <combo_item name="avatar" value="avatar">My avatar (your own name)</combo_item>
+        </combo_box>
 
-      <check_box name="c_enabled" control_name="RPAssistEnabled" follows="left|top" layout="topleft" left="8" top="114" width="316" height="16"
-        label="Follow local chat" tool_tip="Turn off to pause RP Assist and its chat log" />
-      <check_box name="c_typing" control_name="RPAssistTypingIndicator" follows="left|top" layout="topleft" left="8" top="134" width="316" height="16"
-        label="Typing indicator while I'm drafting" />
-      <check_box name="c_titler" control_name="RPAssistTitlerSync" follows="left|top" layout="topleft" left="8" top="154" width="316" height="16"
-        label="Keep my RP titler in sync" tool_tip="Character name, title, lines and the writing indicator" />
-      <check_box name="c_sound" control_name="RPAssistAlertSound" follows="left|top" layout="topleft" left="8" top="174" width="316" height="16"
-        label="Sound on turn alerts" />
-      <check_box name="c_newscene" control_name="RPAssistNewSceneOnRegionChange" follows="left|top" layout="topleft" left="8" top="194" width="316" height="16"
-        label="New scene when I change region" />
-      <check_box name="c_testchat" control_name="RPAssistTestShowInChat" follows="left|top" layout="topleft" left="8" top="214" width="316" height="16"
-        label="Show test-mode replies in nearby chat" tool_tip="Automatic test-mode partner replies; only you see them" />
-      <check_box name="c_openalert" control_name="RPAssistOpenOnAlert" follows="left|top" layout="topleft" left="330" top="114" width="320" height="16"
-        label="Bring RP Assist to the front on my turn" tool_tip="Opens the window on the Draft tab when a turn alert fires" />
-      <check_box name="c_nearbycolors" control_name="RPAssistColorNearbyChat" follows="left|top" layout="topleft" left="330" top="134" width="320" height="16"
-        label="Colour speakers in nearby chat (RP sims)" tool_tip="While a character is active, each speaker gets the same colour as in the RP Assist window" />
-      <check_box name="c_exportooc" control_name="RPAssistExportOOC" follows="left|top" layout="topleft" left="330" top="154" width="320" height="16"
-        label="Include OOC lines in scene exports" />
+        <check_box name="c_enabled" control_name="RPAssistEnabled" follows="left|top" layout="topleft" left="8" top="114" width="316" height="16"
+          label="Follow local chat" tool_tip="Turn off to pause RP Assist and its chat log" />
+        <check_box name="c_typing" control_name="RPAssistTypingIndicator" follows="left|top" layout="topleft" left="8" top="134" width="316" height="16"
+          label="Typing indicator while I'm drafting" />
+        <check_box name="c_titler" control_name="RPAssistTitlerSync" follows="left|top" layout="topleft" left="8" top="154" width="316" height="16"
+          label="Keep my RP titler in sync" tool_tip="Character name, title, lines and the writing indicator" />
+        <check_box name="c_sound" control_name="RPAssistAlertSound" follows="left|top" layout="topleft" left="8" top="174" width="316" height="16"
+          label="Sound on turn alerts" />
+        <check_box name="c_newscene" control_name="RPAssistNewSceneOnRegionChange" follows="left|top" layout="topleft" left="8" top="194" width="316" height="16"
+          label="New scene when I change region" />
+        <check_box name="c_testchat" control_name="RPAssistTestShowInChat" follows="left|top" layout="topleft" left="8" top="214" width="316" height="16"
+          label="Show test-mode replies in nearby chat" tool_tip="Automatic test-mode partner replies; only you see them" />
+        <check_box name="c_openalert" control_name="RPAssistOpenOnAlert" follows="left|top" layout="topleft" left="330" top="114" width="320" height="16"
+          label="Bring RP Assist to the front on my turn" tool_tip="Opens the window on the Draft tab when a turn alert fires" />
+        <check_box name="c_nearbycolors" control_name="RPAssistColorNearbyChat" follows="left|top" layout="topleft" left="330" top="134" width="320" height="16"
+          label="Colour speakers in nearby chat (RP sims)" tool_tip="While a character is active, each speaker gets the same colour as in the RP Assist window" />
+        <check_box name="c_exportooc" control_name="RPAssistExportOOC" follows="left|top" layout="topleft" left="330" top="154" width="320" height="16"
+          label="Include OOC lines in scene exports" />
 
-      <text name="l_distance" follows="left|top" layout="topleft" left="8" top="244" width="320" height="16">Ignore speakers farther than (metres, 0 = no limit)</text>
-      <spinner name="max_distance" control_name="RPAssistMaxDistance" follows="left|top" layout="topleft" left="330" top="240" width="80" height="20"
-        decimal_digits="0" increment="5" min_val="0" max_val="100" label_width="0" />
-      <text name="l_retention" follows="left|top" layout="topleft" left="8" top="270" width="320" height="16">Keep chat logs for (days)</text>
-      <spinner name="retention_days" control_name="RPAssistRetentionDays" follows="left|top" layout="topleft" left="330" top="266" width="80" height="20"
-        decimal_digits="0" increment="1" min_val="1" max_val="365" label_width="0" />
+        <text name="l_distance" follows="left|top" layout="topleft" left="8" top="244" width="320" height="16">Ignore speakers farther than (metres, 0 = no limit)</text>
+        <spinner name="max_distance" control_name="RPAssistMaxDistance" follows="left|top" layout="topleft" left="330" top="240" width="80" height="20"
+          decimal_digits="0" increment="5" min_val="0" max_val="100" label_width="0" />
+        <text name="l_retention" follows="left|top" layout="topleft" left="8" top="270" width="320" height="16">Keep chat logs for (days)</text>
+        <spinner name="retention_days" control_name="RPAssistRetentionDays" follows="left|top" layout="topleft" left="330" top="266" width="80" height="20"
+          decimal_digits="0" increment="1" min_val="1" max_val="365" label_width="0" />
 
-      <check_box name="c_chatter" control_name="RPAssistChatterEnabled" follows="left|top" layout="topleft" left="8" top="296" width="640" height="16"
-        label="Chat bar RP channels (said by RP titler v2):" />
-      <text name="l_emote_ch" follows="left|top" layout="topleft" left="28" top="320" width="150" height="16">Emote as my character  /</text>
-      <spinner name="emote_ch" control_name="RPAssistEmoteChannel" follows="left|top" layout="topleft" left="178" top="316" width="56" height="20"
-        decimal_digits="0" increment="1" min_val="1" max_val="999" label_width="0" />
-      <text name="l_narrate_ch" follows="left|top" layout="topleft" left="248" top="320" width="80" height="16">Narrate  /</text>
-      <spinner name="narrate_ch" control_name="RPAssistNarrateChannel" follows="left|top" layout="topleft" left="328" top="316" width="56" height="20"
-        decimal_digits="0" increment="1" min_val="1" max_val="999" label_width="0" />
-      <text name="l_npc_ch" follows="left|top" layout="topleft" left="398" top="320" width="130" height="16">As anyone (Name: text)  /</text>
-      <spinner name="npc_ch" control_name="RPAssistNpcChannel" follows="left|top" layout="topleft" left="528" top="316" width="56" height="20"
-        decimal_digits="0" increment="1" min_val="1" max_val="999" label_width="0" />
-      <text name="data_dir_text" follows="left|right|top" layout="topleft" left="8" top="346" width="640" height="30" word_wrap="true" />
-      <text name="settings_help" follows="left|right|top" layout="topleft" left="8" top="380" width="640" height="72" word_wrap="true">
-Chat bar: /4 smiles faintly. emotes as your active character; start with a quote to speak instead. /3 Rain lashes the shutters. narrates with no name. /5 Ser Bran: draws his sword. speaks as anyone; later /5 lines reuse the last name. /draft notes drafts options without opening the window. /ooc text sends (( text )). /rp turns RP on or off in this region. /rp test [name] makes a throwaway character here for trying things out. To import characters from the old RP Assist server, copy its data/profiles .json files to this PC and use Characters, Import.
-      </text>
-      <text name="ai_optional_note" follows="left|right|top" layout="topleft" left="8" top="456" width="640" height="48" word_wrap="true" text_color="SchemeLightest">AI is optional. The API key is only needed for Claude features (drafts, highlights, recaps, Develop with Claude, test-mode replies). Everything else works without it. AI can make mistakes: read what Claude writes before you send it. AI requests send the scene text they need to Anthropic using your key.</text>
+        <check_box name="c_chatter" control_name="RPAssistChatterEnabled" follows="left|top" layout="topleft" left="8" top="296" width="640" height="16"
+          label="Chat bar RP channels (said by RP titler v2):" />
+        <text name="l_emote_ch" follows="left|top" layout="topleft" left="28" top="320" width="150" height="16">Emote as my character  /</text>
+        <spinner name="emote_ch" control_name="RPAssistEmoteChannel" follows="left|top" layout="topleft" left="178" top="316" width="56" height="20"
+          decimal_digits="0" increment="1" min_val="1" max_val="999" label_width="0" />
+        <text name="l_narrate_ch" follows="left|top" layout="topleft" left="248" top="320" width="80" height="16">Narrate  /</text>
+        <spinner name="narrate_ch" control_name="RPAssistNarrateChannel" follows="left|top" layout="topleft" left="328" top="316" width="56" height="20"
+          decimal_digits="0" increment="1" min_val="1" max_val="999" label_width="0" />
+        <text name="l_npc_ch" follows="left|top" layout="topleft" left="398" top="320" width="130" height="16">As anyone (Name: text)  /</text>
+        <spinner name="npc_ch" control_name="RPAssistNpcChannel" follows="left|top" layout="topleft" left="528" top="316" width="56" height="20"
+          decimal_digits="0" increment="1" min_val="1" max_val="999" label_width="0" />
+        <text name="data_dir_text" follows="left|right|top" layout="topleft" left="8" top="346" width="640" height="30" word_wrap="true" />
+        <text name="settings_help" follows="left|right|top" layout="topleft" left="8" top="380" width="640" height="72" word_wrap="true">
+  Chat bar: /4 smiles faintly. emotes as your active character; start with a quote to speak instead. /3 Rain lashes the shutters. narrates with no name. /5 Ser Bran: draws his sword. speaks as anyone; later /5 lines reuse the last name. /draft notes drafts options without opening the window. /ooc text sends (( text )). /rp turns RP on or off in this region. /rp test [name] makes a throwaway character here for trying things out. To import characters from the old RP Assist server, copy its data/profiles .json files to this PC and use Characters, Import.
+        </text>
+        <text name="ai_optional_note" follows="left|right|top" layout="topleft" left="8" top="456" width="640" height="48" word_wrap="true" text_color="SchemeLightest">AI is optional. The API key is only needed for Claude features (drafts, highlights, recaps, Develop with Claude, test-mode replies). Everything else works without it. AI can make mistakes: read what Claude writes before you send it. AI requests send the scene text they need to Anthropic using your key.</text>
+        <check_box name="c_counter" control_name="RPAssistLengthCounter" follows="left|top" layout="topleft" left="330" top="174" width="316" height="16"
+          label="Post length counter on the chat bar" />
+        <check_box name="c_numparts" control_name="RPAssistNumberParts" follows="left|top" layout="topleft" left="330" top="194" width="316" height="16"
+          label="Number split posts (1/3), (2/3)..." />
+        <check_box name="c_keephuds" control_name="RPAssistKeepHUDs" follows="left|top" layout="topleft" left="330" top="214" width="316" height="16"
+          label="Keep HUDs on when changing looks" />
+        <text name="l_keepworn" follows="left|top" layout="topleft" left="8" top="514" width="190" height="16">Keep worn when changing looks</text>
+        <line_editor name="keep_worn" control_name="RPAssistKeepWorn" follows="left|right|top" layout="topleft" left="200" top="510" width="436" height="20"
+          label="titler, combat meter" tool_tip="Comma-separated: any attachment whose name contains one of these stays on when you change into a full look" />
+        </panel>
+      </scroll_container>
     </panel>
   </tab_container>
 

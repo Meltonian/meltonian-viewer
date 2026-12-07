@@ -509,4 +509,31 @@ setting("RPAssistLengthCounter", "Boolean", 1, "[Meltonian] Show a post length c
 + "    <key>MeltonianBridgeAutoStart</key>\n",
 "RPAssistLengthCounter")
 
+
+# 27. character looks and the outfit organizer
+edit("CMakeLists.txt",
+"    fsmeltonianfeed.cpp\n",
+"    fsmeltonianfeed.cpp\n    fsrplooks.cpp\n    fsfloateroutfits.cpp\n",
+"fsrplooks.cpp")
+edit("CMakeLists.txt",
+"    fsmeltonianfeed.h\n",
+"    fsmeltonianfeed.h\n    fsrplooks.h\n    fsfloateroutfits.h\n",
+"fsrplooks.h")
+edit("llviewerfloaterreg.cpp",
+'#include "fsfloatermeltonianabout.h" // <FS:Meltonian>\n',
+'#include "fsfloatermeltonianabout.h" // <FS:Meltonian>\n#include "fsfloateroutfits.h" // <FS:Meltonian>\n',
+'#include "fsfloateroutfits.h"')
+edit("llviewerfloaterreg.cpp",
+'    LLFloaterReg::add("fs_meltonian_about", "floater_fs_meltonian_about.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterMeltonianAbout>); // <FS:Meltonian>\n',
+'    LLFloaterReg::add("fs_meltonian_about", "floater_fs_meltonian_about.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterMeltonianAbout>); // <FS:Meltonian>\n'
+'    LLFloaterReg::add("fs_outfits", "floater_fs_outfits.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterOutfits>); // <FS:Meltonian>\n',
+'"fs_outfits"')
+edit("app_settings/settings.xml",
+"    <key>MeltonianBridgeAutoStart</key>\n",
+setting("RPAssistKeepWorn", "String", "titler", "[Meltonian] Comma-separated words: attachments whose names contain one stay on when you change into a full look.")
++ setting("RPAssistKeepHUDs", "Boolean", 1, "[Meltonian] Keep HUD attachments on when you change into a full look.")
++ setting("RPAssistWearDefaultLook", "Boolean", 1, "[Meltonian] Put on a character's default look when you pick the character.")
++ "    <key>MeltonianBridgeAutoStart</key>\n",
+"RPAssistKeepWorn")
+
 print("changed:", changed or "nothing")

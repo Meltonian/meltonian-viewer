@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<!-- FS:Meltonian outfit organizer -->
+<floater name="fs_outfits"
+  title="Outfit Organizer"
+  positioning="centered"
+  legacy_header_height="18"
+  can_resize="true"
+  height="520"
+  width="640"
+  min_width="520"
+  min_height="380"
+  layout="topleft"
+  save_rect="true"
+  single_instance="true">
+  <combo_box name="org_filter" follows="left|top" layout="topleft" left="8" top="24" width="170" height="20"
+    tool_tip="Show one sim's outfits, outfits with no sim tag, or ones not filed yet" />
+  <line_editor name="org_search" follows="left|right|top" layout="topleft" left="184" top="24" width="448" height="20" label="Search outfit names" />
+  <scroll_list name="org_list" follows="all" layout="topleft" left="8" top="50" width="624" height="300"
+    column_padding="4" draw_heading="true" multi_select="true">
+    <column name="tag" label="Sim" width="80" />
+    <column name="name" label="Character" width="140" />
+    <column name="look" label="Look" dynamicwidth="true" />
+    <column name="kind" label="Kind" width="80" />
+  </scroll_list>
+  <text name="org_count" follows="left|right|bottom" layout="topleft" left="10" top="354" width="620" height="16" />
+  <button name="org_wear_btn" follows="left|bottom" layout="topleft" left="8" top="374" width="90" height="20" label="Wear"
+    tool_tip="Full looks replace what you're wearing (HUDs and kept items stay on); add-ons are added" />
+  <button name="org_add_btn" follows="left|bottom" layout="topleft" left="102" top="374" width="70" height="20" label="Add" />
+  <button name="org_off_btn" follows="left|bottom" layout="topleft" left="176" top="374" width="80" height="20" label="Take off" />
+  <text name="org_file_heading" follows="left|bottom" layout="topleft" left="10" top="404" width="300" height="16" font="SansSerifBold">File the selected outfit</text>
+  <text name="l_org_tag" follows="left|bottom" layout="topleft" left="10" top="428" width="30" height="16">Sim</text>
+  <line_editor name="org_tag" follows="left|bottom" layout="topleft" left="40" top="424" width="70" height="20" max_length_bytes="30" label="GoT" />
+  <text name="l_org_name" follows="left|bottom" layout="topleft" left="118" top="428" width="60" height="16">Character</text>
+  <line_editor name="org_name" follows="left|bottom" layout="topleft" left="180" top="424" width="120" height="20" max_length_bytes="60" label="Ulisso" />
+  <text name="l_org_look" follows="left|bottom" layout="topleft" left="308" top="428" width="34" height="16">Look</text>
+  <line_editor name="org_look" follows="left|right|bottom" layout="topleft" left="342" top="424" width="150" height="20" max_length_bytes="100" label="Court" />
+  <combo_box name="org_kind" follows="right|bottom" layout="topleft" left="498" top="424" width="134" height="20" />
+  <button name="org_rename_btn" follows="left|bottom" layout="topleft" left="8" top="450" width="120" height="20" label="Rename outfit"
+    tool_tip="Renames the outfit folder in My Outfits, so it's filed in every viewer and on every PC" />
+  <button name="org_tag_btn" follows="left|bottom" layout="topleft" left="132" top="450" width="200" height="20" label="Set sim tag on all selected"
+    tool_tip="Adds, changes or (with an empty Sim box) removes the [tag] on every selected outfit" />
+  <text name="org_status" follows="left|right|bottom" layout="topleft" left="10" top="478" width="620" height="16" use_ellipses="true" />
+  <text name="org_hint" follows="left|right|bottom" layout="topleft" left="10" top="496" width="620" height="16" use_ellipses="true"
+    text_color="LtGray_50">Names: [Sim] Character - Look for full looks, [Sim] Character + Item for add-ons.</text>
+</floater>

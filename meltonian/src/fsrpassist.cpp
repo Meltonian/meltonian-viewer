@@ -15,6 +15,7 @@
 #include "fsrpassist.h"
 
 #include "fscommon.h"
+#include "fsrplooks.h"
 #include "fsnearbychathub.h"
 #include "llagent.h"
 #include "llchatentry.h"
@@ -1424,6 +1425,48 @@ void FSRPAssist::selectProfile(const std::string& pid)
     saveState();
     syncTitler(true);
     notify(CHANGED_ALL);
+
+    // picking a character puts on its default look, when it has one
+    if (!pid.empty() && mProfile.isMap() && gSavedSettings.getBOOL("RPAssistWearDefaultLook"))
+    {
+        FSRPLooks::Look look;
+        if (FSRPLooks::instance().findByFolder(mProfile["default_look"].asString(), look) && !look.addon)
+        {
+            FSRPLooks::instance().wear(look);
+        }
+    }
+}
+
+bool FSRPAssist::wearLook(const std::string& outfit_id, bool add_only)
+{
+    bool loading = false;
+    for (const FSRPLooks::Look& look : FSRPLooks::instance().allOutfits(loading))
+    {
+        if (look.id.asString() != outfit_id) continue;
+        const bool ok = (add_only || look.addon) ? FSRPLooks::instance().add(look) : FSRPLooks::instance().wear(look);
+        if (ok && !look.addon && !add_only && mProfile.isMap())
+        {
+            LLSD p = getProfile(mProfile["id"].asString());
+            if (p.isMap())
+            {
+                p["last_look"] = look.folder;
+                writeProfile(p);
+            }
+        }
+        return ok;
+    }
+    return false;
+}
+
+void FSRPAssist::setLookPrefs(const std::string& pid, const LLSD& prefs)
+{
+    LLSD fields = LLSD::emptyMap();
+    fields["id"] = pid;
+    for (const char* k : { "outfit_tag", "outfit_name", "default_look" })
+    {
+        if (prefs.has(k)) fields[k] = prefs[k];
+    }
+    saveProfile(fields);
 }
 
 LLSD FSRPAssist::saveProfile(const LLSD& fields)
@@ -1440,7 +1483,8 @@ LLSD FSRPAssist::saveProfile(const LLSD& fields)
         p["default_length"] = "medium";
         p["num_options"] = 3;
     }
-    for (const char* k : { "label", "character_name", "style_notes", "notes", "default_length", "titler_title", "titler_lines" })
+    for (const char* k : { "label", "character_name", "style_notes", "notes", "default_length", "titler_title", "titler_lines",
+                           "outfit_tag", "outfit_name", "default_look", "last_look" })
     {
         if (fields.has(k)) p[k] = trimmed(fields[k].asString());
     }
@@ -2731,6 +2775,54 @@ bool FSRPAssist::handleChatBar(const std::string& text_in)
         return true;
     }
 
+    if (lc == "/outfits")
+    {
+        LLFloaterReg::showInstance("fs_outfits");
+        return true;
+    }
+
+    // "/look", "/look Battle", "/look +Longsword", "/look off Longsword": the current character's looks
+    if (lc == "/look" || startsWith(lc, "/look "))
+    {
+        const std::string arg = trimmed(text.substr(5));
+        if (!mProfile.isMap())
+        {
+            FSCommon::report_to_nearby_chat("RP Assist: no character for this region, so no looks to choose from.");
+            return true;
+        }
+        FSRPLooks& looks = FSRPLooks::instance();
+        if (arg.empty())
+        {
+            bool loading = false;
+            std::vector<std::string> full, extra;
+            for (const FSRPLooks::Look& l : looks.looksFor(mProfile, false, loading))
+            {
+                (l.addon ? extra : full).push_back(l.addon ? "+" + l.label : l.label);
+            }
+            const std::string tag = FSRPLooks::tagOf(mProfile);
+            std::string msg = "RP Assist: looks for " + FSRPLooks::nameOf(mProfile) + (tag.empty() ? "" : " [" + tag + "]") + ": ";
+            msg += full.empty() ? std::string("none") : join(full, ", ");
+            if (!extra.empty()) msg += ". Add-ons: " + join(extra, ", ");
+            msg += full.empty() && extra.empty()
+                ? ". Name outfits \"[" + (tag.empty() ? std::string("Tag") : tag) + "] " + FSRPLooks::nameOf(mProfile) + " - Look\" in My Outfits."
+                : ". Type /look <name>, or /look off <add-on>.";
+            if (loading) msg += " (Outfits are still loading.)";
+            FSCommon::report_to_nearby_chat(msg);
+            return true;
+        }
+        const bool off = startsWith(lower(arg), "off ");
+        FSRPLooks::Look look;
+        if (!looks.findLook(mProfile, off ? trimmed(arg.substr(4)) : arg, look))
+        {
+            FSCommon::report_to_nearby_chat("RP Assist: no look called \"" + arg + "\" for this character. Type /look to see the list.");
+            return true;
+        }
+        if (off) looks.takeOff(look);
+        else wearLook(look.id.asString(), false);
+        if (!looks.status().empty()) FSCommon::report_to_nearby_chat("RP Assist: " + looks.status());
+        return true;
+    }
+
     if (!gSavedSettings.getBOOL("RPAssistChatterEnabled")) return false;
 
     // "/draft notes": draft options without opening the window
@@ -2894,6 +2986,7 @@ void FSRPAssist::onTick()
     }
 
     syncTitler(false);
+    FSRPLooks::instance().onTick();
 
     // roster: who's typing, and how long since each post
     if (mRpActive && LLFloaterReg::instanceVisible("fs_rpassist"))

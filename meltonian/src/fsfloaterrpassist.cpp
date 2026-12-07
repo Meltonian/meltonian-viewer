@@ -15,12 +15,14 @@
 #include "fsfloaterrpassist.h"
 
 #include "fsrpassist.h"
+#include "fsrplooks.h"
 #include "llbutton.h"
 #include "llcheckboxctrl.h"
 #include "llclipboard.h"
 #include "llcombobox.h"
 #include "lldate.h"
 #include "llfilepicker.h"
+#include "llfloaterreg.h"
 #include "lllayoutstack.h"
 #include "lllineeditor.h"
 #include "llnotificationsutil.h"
@@ -109,9 +111,16 @@ FSFloaterRPAssist::FSFloaterRPAssist(const LLSD& key) : LLFloater(key)
 {
 }
 
+// the outfit picked on the Looks tab
+struct FSRPLooksPick
+{
+    FSRPLooks::Look look;
+};
+
 FSFloaterRPAssist::~FSFloaterRPAssist()
 {
     mEngineConnection.disconnect();
+    mLooksConnection.disconnect();
 }
 
 bool FSFloaterRPAssist::postBuild()
@@ -132,6 +141,7 @@ bool FSFloaterRPAssist::postBuild()
     mPostEditor       = getChild<LLTextEditor>("post_editor");
     mRosterList       = getChild<LLScrollListCtrl>("roster_list");
     mPostLen          = getChild<LLTextBox>("post_len");
+    mLooksList        = getChild<LLScrollListCtrl>("looks_list");
     mSendMode         = getChild<LLComboBox>("send_mode");
     mHighlightsLog    = getChild<LLTextEditor>("highlights_log");
     mRecapCombo       = getChild<LLComboBox>("recap_combo");
@@ -271,6 +281,68 @@ bool FSFloaterRPAssist::postBuild()
         if (!url.empty()) LLWeb::loadURLExternal(url);
     });
 
+    // looks
+    getChild<LLTabContainer>("rp_tabs")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        if (getChild<LLTabContainer>("rp_tabs")->getCurrentPanel() == getChild<LLPanel>("looks_tab")) refreshLooks();
+    });
+    getChild<LLCheckBoxCtrl>("looks_all")->setCommitCallback([this](LLUICtrl*, const LLSD&) { refreshLooks(); });
+    getChild<LLButton>("look_organizer_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { LLFloaterReg::showInstance("fs_outfits"); });
+    getChild<LLButton>("look_save_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        const LLSD p = FSRPAssist::instance().currentProfile();
+        if (!p.isMap()) return;
+        LLSD prefs;
+        prefs["outfit_tag"] = getChild<LLLineEditor>("look_tag")->getText();
+        prefs["outfit_name"] = getChild<LLLineEditor>("look_name")->getText();
+        FSRPAssist::instance().setLookPrefs(p["id"].asString(), prefs);
+        mLooksPid.clear();      // reload the fields from the saved character
+        refreshLooks();
+        setLocalStatus("Saved the outfit naming for " + p["character_name"].asString() + ".");
+    });
+    getChild<LLButton>("look_wear_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        FSRPLooksPick pick;
+        if (selectedLook(pick)) FSRPAssist::instance().wearLook(pick.look.id.asString(), false);
+    });
+    getChild<LLButton>("look_add_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        FSRPLooksPick pick;
+        if (selectedLook(pick)) FSRPAssist::instance().wearLook(pick.look.id.asString(), true);
+    });
+    getChild<LLButton>("look_off_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        FSRPLooksPick pick;
+        if (selectedLook(pick)) FSRPLooks::instance().takeOff(pick.look);
+    });
+    getChild<LLButton>("look_default_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        FSRPLooksPick pick;
+        const LLSD p = FSRPAssist::instance().currentProfile();
+        if (!p.isMap() || !selectedLook(pick)) return;
+        if (pick.look.addon)
+        {
+            setLocalStatus("Add-ons can't be a default look; pick a full look.");
+            return;
+        }
+        LLSD prefs;
+        prefs["default_look"] = pick.look.folder;
+        FSRPAssist::instance().setLookPrefs(p["id"].asString(), prefs);
+        refreshLooks();
+        setLocalStatus(pick.look.label + " is now the default look for " + p["character_name"].asString() + ".");
+    });
+    mLooksList->setDoubleClickCallback([this]()
+    {
+        FSRPLooksPick pick;
+        if (selectedLook(pick)) FSRPAssist::instance().wearLook(pick.look.id.asString(), false);
+    });
+    mLooksConnection = FSRPLooks::instance().setChangedCallback([this]()
+    {
+        if (!FSRPLooks::instance().status().empty()) mLocalStatus = FSRPLooks::instance().status();
+        if (getChild<LLTabContainer>("rp_tabs")->getCurrentPanel() == getChild<LLPanel>("looks_tab")) refreshLooks();
+        refreshStatus();
+    });
+
     // settings
     getChild<LLButton>("api_key_save_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeySave(); });
     getChild<LLButton>("api_key_clear_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeyClear(); });
@@ -308,6 +380,7 @@ void FSFloaterRPAssist::onEngineChanged(U32 what)
     }
     if (what & FSRPAssist::CHANGED_DRAFT) refreshDraft();
     if (what & FSRPAssist::CHANGED_HIGHLIGHTS) refreshHighlights();
+    if (what & FSRPAssist::CHANGED_PROFILES) refreshLooks();
     if (what & FSRPAssist::CHANGED_PROFILES)
     {
         refreshProfiles();
@@ -492,6 +565,78 @@ void FSFloaterRPAssist::refreshRoster()
                 if (LLScrollListCell* cell = item->getColumn(4)) cell->setColor(dim);
             }
         }
+    }
+}
+
+bool FSFloaterRPAssist::selectedLook(FSRPLooksPick& out) const
+{
+    LLScrollListItem* item = mLooksList ? mLooksList->getFirstSelected() : nullptr;
+    if (!item)
+    {
+        const_cast<FSFloaterRPAssist*>(this)->setLocalStatus("Pick a look in the list first.");
+        return false;
+    }
+    const std::string id = item->getValue().asString();
+    bool loading = false;
+    for (const FSRPLooks::Look& l : FSRPLooks::instance().allOutfits(loading))
+    {
+        if (l.id.asString() == id)
+        {
+            out.look = l;
+            return true;
+        }
+    }
+    return false;
+}
+
+void FSFloaterRPAssist::refreshLooks()
+{
+    if (!mLooksList) return;
+    const FSRPAssist& rp = FSRPAssist::instance();
+    const LLSD p = rp.currentProfile();
+    const std::string pid = p.isMap() ? p["id"].asString() : "";
+    if (pid != mLooksPid)
+    {
+        mLooksPid = pid;
+        getChild<LLLineEditor>("look_tag")->setText(p.isMap() ? FSRPLooks::tagOf(p) : std::string());
+        getChild<LLLineEditor>("look_name")->setText(p.isMap() ? p["outfit_name"].asString() : std::string());
+    }
+    const bool have = p.isMap();
+    for (const char* n : { "look_tag", "look_name", "look_save_btn", "look_wear_btn", "look_add_btn", "look_off_btn", "look_default_btn" })
+    {
+        getChild<LLUICtrl>(n)->setEnabled(have);
+    }
+
+    const std::string tag = FSRPLooks::tagOf(p);
+    getChild<LLTextBox>("looks_for")->setText(!have ? std::string("No character for this region. Pick one at the top to see its looks.")
+        : "Looks for " + FSRPLooks::nameOf(p) + (tag.empty() ? std::string(" (no sim tag: untagged outfits only)") : " in [" + tag + "]"));
+
+    const std::string selected = mLooksList->getFirstSelected() ? mLooksList->getFirstSelected()->getValue().asString() : "";
+    mLooksList->deleteAllItems();
+    bool loading = false;
+    const std::vector<FSRPLooks::Look> looks = FSRPLooks::instance().looksFor(p, getChild<LLCheckBoxCtrl>("looks_all")->get(), loading);
+    const std::string def = p.isMap() ? p["default_look"].asString() : "";
+    for (const FSRPLooks::Look& l : looks)
+    {
+        LLSD row;
+        row["value"] = l.id.asString();
+        row["columns"][0]["column"] = "def";
+        row["columns"][0]["value"] = (!def.empty() && l.folder == def) ? "\xE2\x98\x85" : "";
+        row["columns"][1]["column"] = "kind";
+        row["columns"][1]["value"] = l.addon ? "Add-on" : "Look";
+        row["columns"][2]["column"] = "look";
+        row["columns"][2]["value"] = l.addon ? "+ " + l.label : l.label;
+        row["columns"][3]["column"] = "tag";
+        row["columns"][3]["value"] = l.tag.empty() ? std::string("any sim") : "[" + l.tag + "]";
+        mLooksList->addElement(row);
+    }
+    if (!selected.empty()) mLooksList->selectByValue(LLSD(selected));
+    if (looks.empty())
+    {
+        mLooksList->setCommentText(loading ? "Outfits are still loading..."
+            : have ? "No outfits named for " + FSRPLooks::nameOf(p) + " yet. Name them like [" + (tag.empty() ? std::string("Tag") : tag)
+                     + "] " + FSRPLooks::nameOf(p) + " - Court in My Outfits."
+                   : std::string());
     }
 }
 

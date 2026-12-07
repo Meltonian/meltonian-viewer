@@ -187,6 +187,11 @@ public:
     std::string               exportSheet(const std::string& pid) const;              // writes a .txt, returns its path
     void                      setDocUrl(const std::string& pid, const std::string& url);
 
+    // ---- looks (outfits from My Outfits; see fsrplooks.h)
+    // Wear one of the current character's looks (replace) or add-ons (add), and remember it.
+    bool                      wearLook(const std::string& outfit_folder_id, bool add_only);
+    void                      setLookPrefs(const std::string& pid, const LLSD& prefs);   // outfit_tag, outfit_name, default_look
+
     // ---- drafting
     bool                      busy() const { return mBusy; }
     const std::string&        status() const { return mStatus; }

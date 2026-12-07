@@ -29,6 +29,8 @@ class LLSpinCtrl;
 class LLTextBox;
 class LLTextEditor;
 
+struct FSRPLooksPick;
+
 class FSFloaterRPAssist : public LLFloater
 {
 public:
@@ -48,6 +50,8 @@ private:
     void refreshTop();
     void refreshScene();
     void refreshRoster();
+    void refreshLooks();
+    bool selectedLook(FSRPLooksPick& out) const;
     void refreshAlert();
     void refreshDraft();
     void refreshHighlights();
@@ -108,6 +112,9 @@ private:
     void setLocalStatus(const std::string& text);
 
     boost::signals2::connection mEngineConnection;
+    boost::signals2::connection mLooksConnection;
+    LLScrollListCtrl* mLooksList = nullptr;
+    std::string       mLooksPid;                    // character shown on the Looks tab
 
     LLComboBox*       mCharacterCombo = nullptr;
     LLTextBox*        mRegionText = nullptr;
