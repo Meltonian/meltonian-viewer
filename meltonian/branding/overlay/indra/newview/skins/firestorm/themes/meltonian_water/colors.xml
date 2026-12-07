@@ -99,4 +99,6 @@
 	<color
 	 name="PanelDark"
 	 value="0.062 0.071 0.078 1" />
+  <!-- tooltips: dark text on the light tooltip background -->
+  <color name="ToolTipTextColor" value="0 0 0 1" />
 </colors>
