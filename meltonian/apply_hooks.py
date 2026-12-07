@@ -423,4 +423,46 @@ setting("MeltonianLoginPage", "Boolean", 1, "[Meltonian] Show the Meltonian View
 + "    <key>MeltonianBridgeAutoStart</key>\n",
 "<key>MeltonianLoginPage</key>")
 
+
+# 22. Help > About Meltonian (writing, books, shop and support links)
+edit("CMakeLists.txt",
+"    fsfloaterrpassist.cpp\n",
+"    fsfloaterrpassist.cpp\n    fsfloatermeltonianabout.cpp\n",
+"fsfloatermeltonianabout.cpp")
+edit("CMakeLists.txt",
+"    fsfloaterrpassist.h\n",
+"    fsfloaterrpassist.h\n    fsfloatermeltonianabout.h\n",
+"fsfloatermeltonianabout.h")
+edit("llviewerfloaterreg.cpp",
+'#include "fsfloaterrpassist.h" // <FS:Meltonian>\n',
+'#include "fsfloaterrpassist.h" // <FS:Meltonian>\n#include "fsfloatermeltonianabout.h" // <FS:Meltonian>\n',
+'#include "fsfloatermeltonianabout.h"')
+edit("llviewerfloaterreg.cpp",
+'    LLFloaterReg::add("fs_rpassist", "floater_fs_rpassist.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterRPAssist>); // <FS:Meltonian>\n',
+'    LLFloaterReg::add("fs_rpassist", "floater_fs_rpassist.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterRPAssist>); // <FS:Meltonian>\n'
+'    LLFloaterReg::add("fs_meltonian_about", "floater_fs_meltonian_about.xml", (LLFloaterBuildFunc)&LLFloaterReg::build<FSFloaterMeltonianAbout>); // <FS:Meltonian>\n',
+'"fs_meltonian_about"')
+edit("skins/default/xui/en/menu_viewer.xml",
+"""         name="About Second Life">
+            <menu_item_call.on_click
+             function="Floater.Show"
+             parameter="sl_about" />
+        </menu_item_call>
+""",
+"""         name="About Second Life">
+            <menu_item_call.on_click
+             function="Floater.Show"
+             parameter="sl_about" />
+        </menu_item_call>
+        <!-- FS:Meltonian -->
+        <menu_item_call
+         label="About Meltonian"
+         name="About Meltonian">
+            <menu_item_call.on_click
+             function="Floater.Show"
+             parameter="fs_meltonian_about" />
+        </menu_item_call>
+""",
+'name="About Meltonian"')
+
 print("changed:", changed or "nothing")

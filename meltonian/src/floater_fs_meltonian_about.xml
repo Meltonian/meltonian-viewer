@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<!-- FS:Meltonian  Help > About Meltonian -->
+<floater
+ positioning="centered"
+ legacy_header_height="18"
+ can_resize="false"
+ height="596"
+ width="470"
+ layout="topleft"
+ name="fs_meltonian_about"
+ single_instance="true"
+ save_rect="true"
+ title="About Meltonian">
+  <icon name="logo" image_name="login_fs_logo" left="16" top="28" width="72" height="72" follows="left|top" />
+  <text name="heading" left="102" top="34" width="350" height="22" font="SansSerifHuge" follows="left|top">The Meltonian</text>
+  <text name="intro" left="102" top="60" width="352" height="48" wrap="true" follows="left|top">Independent writing, publishing and software. Meltonian Viewer is one of the projects; here is where the rest of the work lives.</text>
+  <text name="title_substack" left="16" top="118" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Substack</text>
+  <text name="desc_substack" left="16" top="136" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Long-form essays and multi-part series on politics, economics and corporate power.</text>
+  <button name="open_substack" label="Open" left="372" top="128" width="80" height="23" follows="left|top" />
+  <text name="title_medium" left="16" top="180" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Medium</text>
+  <text name="desc_medium" left="16" top="198" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Science, ADHD and neurodivergence, AI and writing, and new work in quantum physics.</text>
+  <button name="open_medium" label="Open" left="372" top="190" width="80" height="23" follows="left|top" />
+  <text name="title_kdp" left="16" top="242" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Meltonian Technical books</text>
+  <text name="desc_kdp" left="16" top="260" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Science, Technology, Life After 50: researched guides on Amazon KDP covering health, money, tech and work.</text>
+  <button name="open_kdp" label="Open" left="372" top="252" width="80" height="23" follows="left|top" />
+  <text name="title_etsy" left="16" top="304" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Etsy shop</text>
+  <text name="desc_etsy" left="16" top="322" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Nautical humor, neurodivergent pride and programmer designs on shirts, mugs and more.</text>
+  <button name="open_etsy" label="Open" left="372" top="314" width="80" height="23" follows="left|top" />
+  <text name="title_news" left="16" top="366" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">The Meltonian Weekly</text>
+  <text name="desc_news" left="16" top="384" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">The newsletter: everything new from The Meltonian, once a week.</text>
+  <button name="open_news" label="Open" left="372" top="376" width="80" height="23" follows="left|top" />
+  <text name="title_patreon" left="16" top="428" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Patreon</text>
+  <text name="desc_patreon" left="16" top="446" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Ongoing support for the writing and for projects like this viewer.</text>
+  <button name="open_patreon" label="Open" left="372" top="438" width="80" height="23" follows="left|top" />
+  <text name="title_coffee" left="16" top="490" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Buy Me a Coffee</text>
+  <text name="desc_coffee" left="16" top="508" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">A one-time thank-you, if the viewer has made your RP easier.</text>
+  <button name="open_coffee" label="Open" left="372" top="500" width="80" height="23" follows="left|top" />
+  <text name="footer" left="16" top="566" width="440" height="16" font="SansSerifSmall" text_color="LtGray_50" follows="left|top">Links open in your web browser.</text>
+</floater>
