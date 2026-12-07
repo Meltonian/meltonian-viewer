@@ -104,6 +104,23 @@ namespace
 
     LLSD parseJson(const std::string& text);   // defined below
 
+    // The HTTP status of a coroutine reply (200, 401...), or 0 when no answer came back.
+    // (LLCore keeps the HTTP code in "type"; "status" is its own error number.)
+    S32 httpCode(const LLSD& result)
+    {
+        const LLSD& http = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
+        const S32 type = http[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_TYPE].asInteger();
+        return (type >= 100 && type <= 999) ? type : 0;
+    }
+
+    // The reply's body: the raw reply on success, the error body otherwise.
+    std::string httpBody(const LLSD& result)
+    {
+        const LLSD::Binary raw = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW].asBinary();
+        if (!raw.empty()) return std::string(raw.begin(), raw.end());
+        return result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS]["error_body"].asString();
+    }
+
     // POST JSON from a coroutine; done(code, parsed body, status text)
     void postJson(const std::string& name, const std::string& url, const std::vector<std::pair<std::string, std::string>>& extra_headers,
                   const std::string& json, std::function<void(S32, const LLSD&, const std::string&)> done)
@@ -127,9 +144,8 @@ namespace
             if (LLApp::isExiting() || !FSRPAssist::instanceExists()) return;
 
             LLSD http = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
-            const S32 code = http[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_STATUS].asInteger();
-            const LLSD::Binary& raw = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW].asBinary();
-            const std::string resp(raw.begin(), raw.end());
+            const S32 code = httpCode(result);
+            const std::string resp = httpBody(result);
             LLSD parsed;
             try
             {
@@ -1945,9 +1961,8 @@ void FSRPAssist::callClaude(const LLSD& system, const LLSD& messages, S32 max_to
         if (LLApp::isExiting() || !FSRPAssist::instanceExists()) return;
 
         LLSD http = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
-        const S32 code = http[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_STATUS].asInteger();
-        const LLSD::Binary& raw = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW].asBinary();
-        const std::string resp(raw.begin(), raw.end());
+        const S32 code = httpCode(result);
+        const std::string resp = httpBody(result);
         LLSD parsed;
         try
         {
@@ -1958,7 +1973,14 @@ void FSRPAssist::callClaude(const LLSD& system, const LLSD& messages, S32 max_to
         if (code != 200)
         {
             std::string msg = parsed["error"]["message"].asString();
-            if (code == 401) msg = "The API key was rejected. Check it on the Settings tab.";
+            if (code == 401)
+            {
+                msg = "Anthropic rejected the API key" + (msg.empty() ? std::string(".") : " (" + msg + ").");
+                if (key.rfind("sk-ant-api", 0) != 0)
+                    msg += " Use an API key from console.anthropic.com; it starts with sk-ant-api. Claude app or Claude Code sign-in tokens don't work here.";
+                else
+                    msg += " Check it on the Settings tab: it may have been revoked, or the workspace may have no credit.";
+            }
             else if (code == 429) msg = "Rate limited by Anthropic; wait a moment and try again." + (msg.empty() ? "" : " (" + msg + ")");
             else if (code == 529) msg = "Claude is overloaded right now; try again shortly.";
             else if (msg.empty()) msg = llformat("Request failed (HTTP %d). ", code) + LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(http).toString();
