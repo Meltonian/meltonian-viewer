@@ -27,7 +27,7 @@ The installer isn't code-signed yet, so Windows may show *"Windows protected you
 Click **More info → Run anyway**. Each release lists the installer's SHA-256 so you can
 check the download.
 
-The user guide is on Medium: *(link coming)*.
+The user guide is on Medium: [Meltonian Viewer: the user guide](https://medium.com/meltonian-viewer-second-life/meltonian-viewer-the-user-guide-22e885cbd968).
 
 ## Not affiliated
 

@@ -1,19 +1,23 @@
-// RP Titler (part of RP Assist, works fine on its own too)
+// RP Titler v2  -  {f} Folklorica, by Meltonian
+// Free. Part of Meltonian Viewer's RP tools, and works on its own in any viewer.
+// Source: https://github.com/Meltonian/meltonian-viewer (rpassist/rp_titler.lsl), LGPL 2.1
 //
 // Shows floating text above your head: status, RP name, title, up to 3 extra
 // lines, mood and a "writing" indicator. Wear it on the Skull or Head.
 //
-// Control:
+// In any viewer:
 //   * chat commands on channel 7, e.g.  /7 title Captain of the Sea Wolf   (/7 help)
-//   * a menu:  /7 menu   or the "Titler" button on the RP Assist relay HUD
-//   * optional notecard "titles" with character presets (see titles notecard example)
-//   * chatter:  /4 <text>  emote as your RP name      /3 <text>  scene narration, no name
-//     (the relay HUD hears these, so they show up in RP Assist's scene as your posts)
-//   * RP Assist sync: when the relay HUD's active character changes, the titler shows
-//     that character's name, plus the titler title/lines from its profile.
-//   * rp-link (Meltonian viewer): the viewer-side replacement for the relay HUD talks to
-//     the titler on a private link channel derived from your key. It sends the same sync
-//     messages, and "Send in world" posts, which the titler says under the character's name.
+//   * a menu:  /7 menu
+//   * optional notecard "titles" with character presets (see the example notecard)
+//   * /4 <text>  emote as your RP name      /3 <text>  scene narration, no name
+//
+// With Meltonian Viewer:
+//   * the viewer keeps the titler in step with the character you pick in RP Assist
+//     (name, title, lines, the "writing" indicator)
+//   * /5 Name: <text> speaks as anyone, and "Send in world" posts are said under your
+//     character's name. The viewer talks to the titler on a private channel derived
+//     from your key; nothing else can drive it.
+//   * older RP Assist relay HUDs still work as well.
 //
 // Everything is saved in the object, so it survives relogs and re-attaching.
 
@@ -296,7 +300,7 @@ openMenu(string page) {
         llDialog(o, head + "\n\nMove the text:", ["Up", "Down", "Back", "Up a lot", "Down a lot"], gMenuChan);
     } else if (page == "preset") {
         list b = ["RP Assist", "Back"] + llList2List(gPresetNames, 0, 9);
-        string note = "\n\nRP Assist = follow the relay HUD's active character.";
+        string note = "\n\nRP Assist = follow the character you pick in RP Assist.";
         if (llGetListLength(gPresetNames) == 0) note += "\nAdd presets in a notecard named \"titles\".";
         llDialog(o, head + note, b, gMenuChan);
     } else if (page == "options") {
@@ -379,7 +383,7 @@ menuChoice(string m) {
         if (m == "RP Assist") {
             gSync = TRUE;
             gPreset = "";
-            llOwnerSay("Titler: following RP Assist. It updates the next time the relay HUD checks in.");
+            llOwnerSay("Titler: following RP Assist. It updates when RP Assist next sends your character.");
             changed_state();
         } else if (applyPreset(m)) changed_state();
         openMenu("main");

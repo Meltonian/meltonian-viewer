@@ -58,6 +58,7 @@
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
+#include <set>
 
 // ============================================================================ constants
 
@@ -73,7 +74,79 @@ namespace
     constexpr size_t MAX_FETCH_BYTES     = 5 * 1024 * 1024;
     const char*      ANTHROPIC_URL       = "https://api.anthropic.com/v1/messages";
     const char*      KEY_STORE_TYPE      = "rpassist";
-    const char*      KEY_STORE_ID        = "anthropic_api_key";
+    const char*      KEY_STORE_ID        = "anthropic_api_key";   // Anthropic; other services: "<id>_api_key"
+    const char*      OPENAI_URL          = "https://api.openai.com/v1/responses";
+    const char*      GEMINI_URL          = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+    const char*      OPENROUTER_URL      = "https://openrouter.ai/api/v1/chat/completions";
+
+    std::string keyStoreId(const std::string& provider)
+    {
+        return provider == "anthropic" ? std::string(KEY_STORE_ID) : provider + "_api_key";
+    }
+
+    // text of a string, or of a list of content blocks ({"type":"text","text":...})
+    std::string flattenText(const LLSD& v)
+    {
+        if (v.isString()) return v.asString();
+        std::string out;
+        if (v.isArray())
+        {
+            for (const auto& b : llsd::inArray(v))
+            {
+                const std::string t = b.isMap() ? b["text"].asString() : b.asString();
+                if (t.empty()) continue;
+                if (!out.empty()) out += "\n\n";
+                out += t;
+            }
+        }
+        return out;
+    }
+
+    LLSD parseJson(const std::string& text);   // defined below
+
+    // POST JSON from a coroutine; done(code, parsed body, status text)
+    void postJson(const std::string& name, const std::string& url, const std::vector<std::pair<std::string, std::string>>& extra_headers,
+                  const std::string& json, std::function<void(S32, const LLSD&, const std::string&)> done)
+    {
+        LLCoros::instance().launch(name, [name, url, extra_headers, json, done]()
+        {
+            auto adapter = std::make_shared<LLCoreHttpUtil::HttpCoroutineAdapter>(name, LLCore::HttpRequest::DEFAULT_POLICY_ID);
+            LLCore::HttpRequest::ptr_t request = std::make_shared<LLCore::HttpRequest>();
+            LLCore::HttpOptions::ptr_t options = std::make_shared<LLCore::HttpOptions>();
+            options->setTimeout(300);
+            options->setTransferTimeout(300);
+            options->setRetries(0);
+            LLCore::HttpHeaders::ptr_t headers = std::make_shared<LLCore::HttpHeaders>();
+            for (const auto& h : extra_headers) headers->append(h.first, h.second);
+            headers->append("Content-Type", "application/json");
+            headers->append("Accept", "application/json");
+            LLCore::BufferArray::ptr_t rawbody(new LLCore::BufferArray);
+            rawbody->append(json.data(), json.size());
+
+            LLSD result = adapter->postRawAndSuspend(request, url, rawbody, options, headers);
+            if (LLApp::isExiting() || !FSRPAssist::instanceExists()) return;
+
+            LLSD http = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
+            const S32 code = http[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_STATUS].asInteger();
+            const LLSD::Binary& raw = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW].asBinary();
+            const std::string resp(raw.begin(), raw.end());
+            LLSD parsed;
+            try
+            {
+                if (!resp.empty()) parsed = parseJson(resp);
+            }
+            catch (const std::exception&) {}
+            done(code, parsed, LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(http).toString());
+        });
+    }
+
+    std::string errorMessage(const LLSD& parsed)
+    {
+        // {"error":{"message":...}}, [{"error":{...}}] (Gemini) or {"error":"..."}
+        const LLSD& e = parsed.isArray() && parsed.size() ? parsed[0]["error"] : parsed["error"];
+        if (e.isString()) return e.asString();
+        return e["message"].asString();
+    }
 
     const char* INSTRUCTIONS =
         "You are a writing partner for a Second Life roleplayer. You draft posts for their character; the player reviews, edits and posts everything themselves.\n"
@@ -1775,7 +1848,7 @@ std::string FSRPAssist::apiKey() const
     if (!gSecAPIHandler) return "";
     try
     {
-        return gSecAPIHandler->getProtectedData(KEY_STORE_TYPE, KEY_STORE_ID).asString();
+        return gSecAPIHandler->getProtectedData(KEY_STORE_TYPE, keyStoreId(provider())).asString();
     }
     catch (...)
     {
@@ -1785,25 +1858,60 @@ std::string FSRPAssist::apiKey() const
 
 bool FSRPAssist::hasApiKey() const
 {
+    // a local server (Ollama, LM Studio) needs no key, only its address
+    if (provider() == "custom") return !gSavedSettings.getString("RPAssistCustomURL").empty();
     return !apiKey().empty();
+}
+
+// static
+std::string FSRPAssist::provider()
+{
+    static const std::set<std::string> known = { "anthropic", "openai", "gemini", "openrouter", "custom" };
+    const std::string p = gSavedSettings.getString("RPAssistProvider");
+    return known.count(p) ? p : std::string("anthropic");
+}
+
+// static
+std::string FSRPAssist::providerLabel(const std::string& p)
+{
+    if (p == "openai")     return "OpenAI";
+    if (p == "gemini")     return "Google Gemini";
+    if (p == "openrouter") return "OpenRouter";
+    if (p == "custom")     return "your AI server";
+    return "Anthropic";
+}
+
+// static
+std::string FSRPAssist::modelSettingFor(const std::string& p)
+{
+    if (p == "openai")     return "RPAssistModelOpenAI";
+    if (p == "gemini")     return "RPAssistModelGemini";
+    if (p == "openrouter") return "RPAssistModelOpenRouter";
+    if (p == "custom")     return "RPAssistModelCustom";
+    return "RPAssistModel";
 }
 
 void FSRPAssist::setApiKey(const std::string& key)
 {
     if (!gSecAPIHandler) return;
-    gSecAPIHandler->setProtectedData(KEY_STORE_TYPE, KEY_STORE_ID, LLSD(trimmed(key)));
+    gSecAPIHandler->setProtectedData(KEY_STORE_TYPE, keyStoreId(provider()), LLSD(trimmed(key)));
     notify(CHANGED_STATUS);
 }
 
 void FSRPAssist::clearApiKey()
 {
     if (!gSecAPIHandler) return;
-    gSecAPIHandler->deleteProtectedData(KEY_STORE_TYPE, KEY_STORE_ID);
+    gSecAPIHandler->deleteProtectedData(KEY_STORE_TYPE, keyStoreId(provider()));
     notify(CHANGED_STATUS);
 }
 
 void FSRPAssist::callClaude(const LLSD& system, const LLSD& messages, S32 max_tokens, result_cb_t done)
 {
+    if (provider() != "anthropic")
+    {
+        callOtherAI(system, messages, max_tokens, done);
+        return;
+    }
     const std::string key = apiKey();
     if (key.empty())
     {
@@ -1871,13 +1979,129 @@ void FSRPAssist::callClaude(const LLSD& system, const LLSD& messages, S32 max_to
     });
 }
 
+// Every AI feature goes through callClaude(); other services are reached here.
+// OpenAI: Responses API. Gemini, OpenRouter and local servers: OpenAI-style chat completions.
+void FSRPAssist::callOtherAI(const LLSD& system, const LLSD& messages, S32 max_tokens, result_cb_t done)
+{
+    const std::string p = provider();
+    const std::string label = providerLabel(p);
+    const std::string key = apiKey();
+    const std::string model = trimmed(gSavedSettings.getString(modelSettingFor(p)));
+    if (key.empty() && p != "custom")
+    {
+        done(false, "No " + label + " API key. Add it on the Settings tab.");
+        return;
+    }
+    if (model.empty())
+    {
+        done(false, "Choose a model for " + label + " on the Settings tab.");
+        return;
+    }
+
+    const std::string sys = flattenText(system);
+    std::vector<std::pair<std::string, std::string>> headers;
+    if (!key.empty()) headers.emplace_back("Authorization", "Bearer " + key);
+    // reasoning models spend part of the budget thinking before they answer
+    const S32 budget = max_tokens + (max_tokens >= 256 ? 4000 : 1000);
+    LLSD body;
+    body["model"] = model;
+    std::string url;
+
+    if (p == "openai")
+    {
+        url = OPENAI_URL;
+        body["instructions"] = sys;
+        LLSD input = LLSD::emptyArray();
+        for (const auto& m : llsd::inArray(messages))
+        {
+            input.append(LLSD().with("role", m["role"].asString()).with("content", flattenText(m["content"])));
+        }
+        body["input"] = input;
+        body["max_output_tokens"] = budget;
+        body["store"] = false;
+    }
+    else
+    {
+        if (p == "gemini") url = GEMINI_URL;
+        else if (p == "openrouter")
+        {
+            url = OPENROUTER_URL;
+            headers.emplace_back("X-Title", "Meltonian Viewer");
+            headers.emplace_back("HTTP-Referer", "https://github.com/Meltonian/meltonian-viewer");
+        }
+        else
+        {
+            url = trimmed(gSavedSettings.getString("RPAssistCustomURL"));
+            while (!url.empty() && url.back() == '/') url.pop_back();
+            if (url.empty())
+            {
+                done(false, "Set your AI server's address on the Settings tab (for Ollama: http://localhost:11434/v1).");
+                return;
+            }
+            if (url.size() < 17 || url.compare(url.size() - 17, 17, "/chat/completions") != 0) url += "/chat/completions";
+        }
+        LLSD msgs = LLSD::emptyArray();
+        if (!sys.empty()) msgs.append(LLSD().with("role", "system").with("content", sys));
+        for (const auto& m : llsd::inArray(messages))
+        {
+            msgs.append(LLSD().with("role", m["role"].asString()).with("content", flattenText(m["content"])));
+        }
+        body["messages"] = msgs;
+        body["max_tokens"] = budget;
+        if (p == "gemini") body["reasoning_effort"] = "low";
+    }
+
+    postJson("RPAssistAI", url, headers, toJson(body), [p, label, done](S32 code, const LLSD& parsed, const std::string& status)
+    {
+        if (code != 200)
+        {
+            std::string msg = errorMessage(parsed);
+            if (code == 401 || code == 403) msg = "The " + label + " API key was rejected. Check it on the Settings tab." + (msg.empty() ? "" : " (" + msg + ")");
+            else if (code == 429) msg = "Rate limited by " + label + "; wait a moment and try again." + (msg.empty() ? "" : " (" + msg + ")");
+            else if (code == 404 && msg.empty()) msg = "Not found: check the model name" + std::string(p == "custom" ? " and the server address" : "") + " on the Settings tab.";
+            else if (code == 0 && p == "custom") msg = "Couldn't reach your AI server. Is it running, and is the address right? (" + status + ")";
+            else if (msg.empty()) msg = llformat("Request failed (HTTP %d). ", code) + status;
+            done(false, msg);
+            return;
+        }
+        std::string text;
+        if (p == "openai")
+        {
+            text = parsed["output_text"].asString();
+            if (text.empty())
+            {
+                for (const auto& item : llsd::inArray(parsed["output"]))
+                {
+                    if (item["type"].asString() != "message") continue;
+                    for (const auto& c : llsd::inArray(item["content"]))
+                    {
+                        if (c["type"].asString() == "output_text") text += c["text"].asString();
+                    }
+                }
+            }
+        }
+        else
+        {
+            text = flattenText(parsed["choices"][0]["message"]["content"]);
+        }
+        if (text.empty())
+        {
+            const std::string why = p == "openai" ? parsed["incomplete_details"]["reason"].asString()
+                                                  : parsed["choices"][0]["finish_reason"].asString();
+            done(false, label + " returned no text" + (why.empty() ? "." : " (" + why + "). Try a higher Max tokens on the Settings tab."));
+            return;
+        }
+        done(true, text);
+    });
+}
+
 void FSRPAssist::testApiKey(result_cb_t cb)
 {
     LLSD messages = LLSD::emptyArray();
     messages.append(LLSD().with("role", "user").with("content", "Reply with the single word OK."));
     callClaude(LLSD("You are a connection test."), messages, 16, [cb](bool ok, const std::string& text)
     {
-        cb(ok, ok ? "The key works (" + trimmed(text) + ")." : text);
+        cb(ok, ok ? providerLabel(provider()) + " works (" + trimmed(text).substr(0, 40) + ")." : text);
     });
 }
 
@@ -2831,7 +3055,7 @@ bool FSRPAssist::handleChatBar(const std::string& text_in)
         const std::string notes = trimmed(text.substr(6));
         if (!hasApiKey())
         {
-            FSCommon::report_to_nearby_chat("RP Assist: add your Anthropic API key on the RP Assist Settings tab first.");
+            FSCommon::report_to_nearby_chat("RP Assist: set up AI help on the RP Assist Settings tab first (it's optional).");
         }
         else if (!mProfile.isMap())
         {

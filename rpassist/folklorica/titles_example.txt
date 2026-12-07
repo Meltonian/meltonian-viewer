@@ -1,0 +1,19 @@
+# Example "titles" notecard for the RP Titler.
+# Rename this notecard to  titles  and put it in the titler next to the script.
+# Lines starting with # are ignored. Each [section] is a preset: /7 preset <name>
+# or Menu > Preset. "line" can appear up to three times.
+
+# channel = 7          (optional: change the titler's command channel)
+
+[Bran]
+name = Ser Bran Ashford
+title = Knight of the Kingsguard
+line = Sworn Sword of House Tully
+color = gold
+
+[Wanderer]
+name = Mara
+title = Wasteland Courier
+line = Vault 13
+line = Wary of strangers
+color = 0.6 0.9 1.0

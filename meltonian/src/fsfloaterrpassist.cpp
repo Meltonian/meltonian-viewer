@@ -347,6 +347,22 @@ bool FSFloaterRPAssist::postBuild()
     getChild<LLButton>("api_key_save_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeySave(); });
     getChild<LLButton>("api_key_clear_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeyClear(); });
     getChild<LLButton>("api_key_test_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onApiKeyTest(); });
+    getChild<LLComboBox>("provider_combo")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        mLocalStatus.clear();
+        refreshSettings();
+        refreshStatus();
+    });
+    {
+        LLLineEditor* model = getChild<LLLineEditor>("model_input");
+        model->setCommitOnFocusLost(true);
+        model->setCommitCallback([](LLUICtrl* ctrl, const LLSD&)
+        {
+            std::string m = ctrl->getValue().asString();
+            LLStringUtil::trim(m);
+            gSavedSettings.setString(FSRPAssist::modelSettingFor(FSRPAssist::provider()), m);
+        });
+    }
 
     getChild<LLLineEditor>("watch_input")->setText(
         [&rp]() { std::string s; for (const auto& w : rp.watchList()) s += (s.empty() ? "" : ", ") + w; return s; }());
@@ -421,7 +437,7 @@ void FSFloaterRPAssist::refreshStatus()
     const FSRPAssist& rp = FSRPAssist::instance();
     std::string s = rp.status();
     if (s.empty()) s = mLocalStatus;
-    if (s.empty() && !rp.hasApiKey()) s = "Optional: add an Anthropic API key on the Settings tab to draft with Claude. Everything else works without it.";
+    if (s.empty() && !rp.hasApiKey()) s = "Optional: set up an AI service on the Settings tab to draft with AI. Everything else works without it.";
     mStatusText->setText(s);
 }
 
@@ -780,7 +796,7 @@ void FSFloaterRPAssist::onCheckContinuity()
     FSRPAssist& rp = FSRPAssist::instance();
     if (!rp.hasApiKey())
     {
-        setLocalStatus("The continuity check uses Claude, which is optional: add an Anthropic API key on the Settings tab to use it.");
+        setLocalStatus("The continuity check uses AI help, which is optional: set up an AI service on the Settings tab to use it.");
         return;
     }
     LLButton* btn = getChild<LLButton>("check_btn");
@@ -1270,9 +1286,28 @@ void FSFloaterRPAssist::onBuilderGoogleDocs()
 void FSFloaterRPAssist::refreshSettings()
 {
     const FSRPAssist& rp = FSRPAssist::instance();
-    mApiKeyStatus->setText(rp.hasApiKey()
-        ? std::string("A key is saved, stored encrypted on this PC.")
-        : std::string("No key yet. Create one at console.anthropic.com (API keys)."));
+    const std::string p = FSRPAssist::provider();
+    const std::string label = FSRPAssist::providerLabel(p);
+    struct Info { const char* id; const char* key_label; const char* placeholder; const char* where; };
+    static const Info infos[] = {
+        { "anthropic",  "Anthropic API key",  "sk-ant-...",  "Create one at console.anthropic.com (API keys)." },
+        { "openai",     "OpenAI API key",     "sk-...",      "Create one at platform.openai.com/api-keys. A ChatGPT subscription doesn't include API use." },
+        { "gemini",     "Gemini API key",     "AIza...",     "Create one at aistudio.google.com/apikey." },
+        { "openrouter", "OpenRouter key",     "sk-or-...",   "Create one at openrouter.ai/keys. Model names look like openai/gpt-6.2-sol." },
+        { "custom",     "Key (if needed)",    "optional",    "Local servers such as Ollama or LM Studio need no key: set the address and model below." },
+    };
+    const Info* info = &infos[0];
+    for (const Info& i : infos) if (p == i.id) info = &i;
+    getChild<LLTextBox>("l_api_key")->setText(std::string(info->key_label));
+    getChild<LLLineEditor>("api_key_input")->setLabel(std::string(info->placeholder));
+    const bool has_key = !rp.apiKeyIsEmpty();
+    mApiKeyStatus->setText(has_key
+        ? std::string("A key is saved, stored encrypted on this PC. It is only sent to ") + label + "."
+        : std::string("No key yet. ") + info->where);
+    LLLineEditor* model = getChild<LLLineEditor>("model_input");
+    if (!model->hasFocus()) model->setText(gSavedSettings.getString(FSRPAssist::modelSettingFor(p)));
+    getChild<LLUICtrl>("l_custom_url")->setVisible(p == "custom");
+    getChild<LLUICtrl>("custom_url_input")->setVisible(p == "custom");
     getChild<LLTextBox>("data_dir_text")->setText("Characters and chat logs are stored on this PC in " + rp.dataDir());
 }
 
@@ -1295,10 +1330,58 @@ void FSFloaterRPAssist::onApiKeyClear()
 
 void FSFloaterRPAssist::onApiKeyTest()
 {
-    setLocalStatus("Testing the key...");
+    setLocalStatus("Testing " + FSRPAssist::providerLabel(FSRPAssist::provider()) + "...");
     LLHandle<LLFloater> handle = getHandle();
     FSRPAssist::instance().testApiKey([handle](bool, const std::string& msg)
     {
         if (auto* floater = static_cast<FSFloaterRPAssist*>(handle.get())) floater->setLocalStatus(msg);
+    });
+}
+
+// ============================================================================ Roleplay menu
+
+void FSFloaterRPAssist::showTab(const std::string& tab_name)
+{
+    if (tab_name.empty()) return;
+    LLTabContainer* tabs = getChild<LLTabContainer>("rp_tabs");
+    if (tabs->getPanelByName(tab_name)) tabs->selectTabByName(tab_name);
+}
+
+// static
+void FSFloaterRPAssist::registerMenuCallbacks()
+{
+    LLUICtrl::CommitCallbackRegistry::Registrar& commit = LLUICtrl::CommitCallbackRegistry::defaultRegistrar();
+    LLUICtrl::EnableCallbackRegistry::Registrar& enable = LLUICtrl::EnableCallbackRegistry::defaultRegistrar();
+
+    // open RP Assist (or bring it forward) on a tab: parameter "scene_tab", "draft_tab", ...
+    commit.add("Meltonian.RPAssistTab", [](LLUICtrl*, const LLSD& param)
+    {
+        if (auto* floater = LLFloaterReg::showTypedInstance<FSFloaterRPAssist>("fs_rpassist", LLSD(), true))
+        {
+            floater->showTab(param.asString());
+        }
+    });
+
+    // "here": RP in this region, "test": test mode
+    commit.add("Meltonian.RPToggle", [](LLUICtrl*, const LLSD& param)
+    {
+        FSRPAssist& rp = FSRPAssist::instance();
+        rp.init();
+        const std::string what = param.asString();
+        if (what == "here") rp.setRpHere(!rp.rpActive());
+        else if (what == "test") rp.setTestMode(!rp.testMode());
+    });
+    enable.add("Meltonian.RPCheck", [](LLUICtrl*, const LLSD& param) -> bool
+    {
+        FSRPAssist& rp = FSRPAssist::instance();
+        const std::string what = param.asString();
+        if (what == "here") return rp.rpActive();
+        if (what == "test") return rp.testMode();
+        return false;
+    });
+
+    commit.add("Meltonian.OpenURL", [](LLUICtrl*, const LLSD& param)
+    {
+        LLWeb::loadURLExternal(param.asString());
     });
 }

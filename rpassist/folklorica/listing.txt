@@ -1,0 +1,38 @@
+FOLKLORICA LISTING: {f} RP Titler v2 (free)
+===========================================
+
+Product name:   {f} RP Titler v2
+Price:          L$0
+Category:       whichever Marketplace category is closest (titlers / HUDs)
+Permissions:    Copy / Modify / No Transfer suggested (the script is open source on GitHub anyway)
+
+How to make the in-world object
+1. Rez a small prim (0.1 m cube), make it fully transparent (texture alpha 100%,
+   or use the "Transparent" texture).
+2. Name it:  {f} RP Titler v2
+3. Content tab: New Script, paste rp_titler.lsl over it, save (Mono).
+4. Optional: add a notecard named  titles  using titles_example.txt as a template.
+5. Take it into inventory, attach to Skull, check /7 help works, then box it
+   (or list it directly) for the Marketplace.
+
+Short description (Marketplace "features"):
+- Floating RP name, title, up to three lines, mood and status (IC / OOC / AFK / busy)
+- "Writing..." indicator while you type
+- /4 to emote as your character, /3 to narrate the scene
+- Presets for each of your characters from a notecard
+- Works in any viewer. In Meltonian Viewer it follows the character you pick in
+  RP Assist and speaks your posts, NPC lines (/5 Name: text) and drafts under your
+  character's name.
+
+Long description:
+A free roleplay titler from Folklorica. Wear it on your Skull or Head and type
+/7 help for commands, or /7 menu for a menu. Set your RP name and title, add up to
+three lines, a mood and a status, and pick a colour. /4 emotes as your RP name
+instead of your account name; /3 narrates the scene with no name at all.
+
+Made for Meltonian Viewer, a free Second Life viewer for roleplayers:
+https://github.com/Meltonian/meltonian-viewer
+With Meltonian Viewer, the titler follows the character you choose in RP Assist and
+says your posts under that character's name. It works on its own in any viewer too.
+
+Source code (LGPL 2.1): https://github.com/Meltonian/meltonian-viewer/tree/main/rpassist
