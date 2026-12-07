@@ -16,27 +16,30 @@
   <text name="intro" follows="left|top" layout="topleft" left="102" top="60" width="352" height="48" wrap="true">Independent writing, publishing and software. Meltonian Viewer is one of the projects, made with the help of AI; here is where the rest of the work lives.</text>
   <tab_container name="about_tabs" follows="all" layout="topleft" left="8" top="112" width="454" height="480" tab_position="top">
     <panel name="links_panel" label="Writing, books and shop" follows="all" layout="topleft">
-      <text name="title_substack" follows="left|top" layout="topleft" left="10" top="8" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Substack</text>
-      <text name="desc_substack" follows="left|top" layout="topleft" left="10" top="26" width="340" height="34" wrap="true" font="SansSerifSmall">Long-form essays and multi-part series on politics, economics and corporate power.</text>
-      <button name="open_substack" follows="left|top" layout="topleft" label="Open" left="362" top="18" width="80" height="23" />
-      <text name="title_medium" follows="left|top" layout="topleft" left="10" top="68" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Medium</text>
-      <text name="desc_medium" follows="left|top" layout="topleft" left="10" top="86" width="340" height="34" wrap="true" font="SansSerifSmall">Science, ADHD and neurodivergence, AI and writing, and new work in quantum physics.</text>
-      <button name="open_medium" follows="left|top" layout="topleft" label="Open" left="362" top="78" width="80" height="23" />
-      <text name="title_kdp" follows="left|top" layout="topleft" left="10" top="128" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Meltonian Technical books</text>
-      <text name="desc_kdp" follows="left|top" layout="topleft" left="10" top="146" width="340" height="34" wrap="true" font="SansSerifSmall">Science, Technology, Life After 50: researched guides on Amazon KDP covering health, money, tech and work.</text>
-      <button name="open_kdp" follows="left|top" layout="topleft" label="Open" left="362" top="138" width="80" height="23" />
-      <text name="title_etsy" follows="left|top" layout="topleft" left="10" top="188" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Etsy shop</text>
-      <text name="desc_etsy" follows="left|top" layout="topleft" left="10" top="206" width="340" height="34" wrap="true" font="SansSerifSmall">Nautical humor, neurodivergent pride and programmer designs on shirts, mugs and more.</text>
-      <button name="open_etsy" follows="left|top" layout="topleft" label="Open" left="362" top="198" width="80" height="23" />
-      <text name="title_news" follows="left|top" layout="topleft" left="10" top="248" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">The Meltonian Weekly</text>
-      <text name="desc_news" follows="left|top" layout="topleft" left="10" top="266" width="340" height="34" wrap="true" font="SansSerifSmall">The newsletter: everything new from The Meltonian, once a week.</text>
-      <button name="open_news" follows="left|top" layout="topleft" label="Open" left="362" top="258" width="80" height="23" />
-      <text name="title_patreon" follows="left|top" layout="topleft" left="10" top="308" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Patreon</text>
-      <text name="desc_patreon" follows="left|top" layout="topleft" left="10" top="326" width="340" height="34" wrap="true" font="SansSerifSmall">Ongoing support for the writing and for projects like this viewer.</text>
-      <button name="open_patreon" follows="left|top" layout="topleft" label="Open" left="362" top="318" width="80" height="23" />
-      <text name="title_coffee" follows="left|top" layout="topleft" left="10" top="368" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Buy Me a Coffee</text>
-      <text name="desc_coffee" follows="left|top" layout="topleft" left="10" top="386" width="340" height="34" wrap="true" font="SansSerifSmall">A one-time thank-you, if the viewer has made your RP easier.</text>
-      <button name="open_coffee" follows="left|top" layout="topleft" label="Open" left="362" top="378" width="80" height="23" />
+      <text name="title_substack" follows="left|top" layout="topleft" left="10" top="6" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Substack</text>
+      <text name="desc_substack" follows="left|top" layout="topleft" left="10" top="23" width="340" height="32" wrap="true" font="SansSerifSmall">Long-form essays and multi-part series on politics, economics and corporate power.</text>
+      <button name="open_substack" follows="left|top" layout="topleft" label="Open" left="362" top="15" width="80" height="23" />
+      <text name="title_medium" follows="left|top" layout="topleft" left="10" top="59" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Medium</text>
+      <text name="desc_medium" follows="left|top" layout="topleft" left="10" top="76" width="340" height="32" wrap="true" font="SansSerifSmall">Science, ADHD and neurodivergence, AI and writing, and new work in quantum physics.</text>
+      <button name="open_medium" follows="left|top" layout="topleft" label="Open" left="362" top="68" width="80" height="23" />
+      <text name="title_kdp" follows="left|top" layout="topleft" left="10" top="112" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Meltonian Technical books</text>
+      <text name="desc_kdp" follows="left|top" layout="topleft" left="10" top="129" width="340" height="32" wrap="true" font="SansSerifSmall">Science, Technology, Life After 50: researched guides on Amazon KDP covering health, money, tech and work.</text>
+      <button name="open_kdp" follows="left|top" layout="topleft" label="Open" left="362" top="121" width="80" height="23" />
+      <text name="title_etsy" follows="left|top" layout="topleft" left="10" top="165" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Etsy shop</text>
+      <text name="desc_etsy" follows="left|top" layout="topleft" left="10" top="182" width="340" height="32" wrap="true" font="SansSerifSmall">Nautical humor, neurodivergent pride and programmer designs on shirts, mugs and more.</text>
+      <button name="open_etsy" follows="left|top" layout="topleft" label="Open" left="362" top="174" width="80" height="23" />
+      <text name="title_folklorica" follows="left|top" layout="topleft" left="10" top="218" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Folklorica</text>
+      <text name="desc_folklorica" follows="left|top" layout="topleft" left="10" top="235" width="340" height="32" wrap="true" font="SansSerifSmall">Our store on the Second Life Marketplace. Look for the {f} tag on items.</text>
+      <button name="open_folklorica" follows="left|top" layout="topleft" label="Open" left="362" top="227" width="80" height="23" />
+      <text name="title_news" follows="left|top" layout="topleft" left="10" top="271" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">The Meltonian Weekly</text>
+      <text name="desc_news" follows="left|top" layout="topleft" left="10" top="288" width="340" height="32" wrap="true" font="SansSerifSmall">The newsletter: everything new from The Meltonian, once a week.</text>
+      <button name="open_news" follows="left|top" layout="topleft" label="Open" left="362" top="280" width="80" height="23" />
+      <text name="title_patreon" follows="left|top" layout="topleft" left="10" top="324" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Patreon</text>
+      <text name="desc_patreon" follows="left|top" layout="topleft" left="10" top="341" width="340" height="32" wrap="true" font="SansSerifSmall">Ongoing support for the writing and for projects like this viewer.</text>
+      <button name="open_patreon" follows="left|top" layout="topleft" label="Open" left="362" top="333" width="80" height="23" />
+      <text name="title_coffee" follows="left|top" layout="topleft" left="10" top="377" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Buy Me a Coffee</text>
+      <text name="desc_coffee" follows="left|top" layout="topleft" left="10" top="394" width="340" height="32" wrap="true" font="SansSerifSmall">A one-time thank-you, if the viewer has made your RP easier.</text>
+      <button name="open_coffee" follows="left|top" layout="topleft" label="Open" left="362" top="386" width="80" height="23" />
       <text name="links_footer" follows="left|top" layout="topleft" left="10" top="432" width="430" height="16" font="SansSerifSmall" text_color="LtGray_50">Links open in your web browser.</text>
     </panel>
     <panel name="ai_panel" label="AI and credits" follows="all" layout="topleft">

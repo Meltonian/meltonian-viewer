@@ -27,6 +27,7 @@ namespace
         { "open_medium",   "https://medium.com/@meltonian" },
         { "open_kdp",      "https://www.amazon.com/stores/Meltonian-Technical/author/B0GPFGK7Y9" },
         { "open_etsy",     "https://www.etsy.com/shop/Meltonian" },
+        { "open_folklorica", "https://marketplace.secondlife.com/stores/156008" },
         { "open_news",     "https://optimistic-mover-9468.kit.com/3bd6dea123" },
         { "open_patreon",  "https://www.patreon.com/c/Meltonian" },
         { "open_coffee",   "https://buymeacoffee.com/jryvn1ayb" },
