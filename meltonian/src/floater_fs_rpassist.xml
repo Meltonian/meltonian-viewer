@@ -328,6 +328,7 @@
       <text name="settings_help" follows="left|right|top" layout="topleft" left="8" top="380" width="640" height="72" word_wrap="true">
 Chat bar: /4 smiles faintly. emotes as your active character; start with a quote to speak instead. /3 Rain lashes the shutters. narrates with no name. /5 Ser Bran: draws his sword. speaks as anyone; later /5 lines reuse the last name. /draft notes drafts options without opening the window. /ooc text sends (( text )). /rp turns RP on or off in this region. /rp test [name] makes a throwaway character here for trying things out. To import characters from the old RP Assist server, copy its data/profiles .json files to this PC and use Characters, Import.
       </text>
+      <text name="ai_optional_note" follows="left|right|top" layout="topleft" left="8" top="456" width="640" height="48" word_wrap="true" text_color="SchemeLightest">AI is optional. The API key is only needed for Claude features (drafts, highlights, recaps, Develop with Claude, test-mode replies). Everything else works without it. AI can make mistakes: read what Claude writes before you send it. AI requests send the scene text they need to Anthropic using your key.</text>
     </panel>
   </tab_container>
 

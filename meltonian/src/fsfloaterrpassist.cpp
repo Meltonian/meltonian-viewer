@@ -342,7 +342,7 @@ void FSFloaterRPAssist::refreshStatus()
     const FSRPAssist& rp = FSRPAssist::instance();
     std::string s = rp.status();
     if (s.empty()) s = mLocalStatus;
-    if (s.empty() && !rp.hasApiKey()) s = "Add your Anthropic API key on the Settings tab to draft with Claude.";
+    if (s.empty() && !rp.hasApiKey()) s = "Optional: add an Anthropic API key on the Settings tab to draft with Claude. Everything else works without it.";
     mStatusText->setText(s);
 }
 

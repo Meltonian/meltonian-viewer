@@ -36,6 +36,7 @@
   footer{position:fixed;left:0;right:0;bottom:178px;z-index:2;text-align:center;font-size:11.5px;color:var(--mute);opacity:.8}
   footer a{color:var(--aqua);text-decoration:none}
   footer a:hover{text-decoration:underline}
+  footer .ai{margin-top:5px;font-size:11px;opacity:.85}
   footer .mel{font-size:13px;color:var(--foam);opacity:1;margin-bottom:6px}
   /* waves sit behind the login bar */
   .waves{position:fixed;left:0;right:0;bottom:0;height:330px;z-index:1}
@@ -44,6 +45,7 @@
   .w2{animation:drift 15s linear infinite reverse;opacity:.75}
   .w3{animation:drift 10s linear infinite}
   @keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @media (max-height:800px){.tip{display:none}}
   @media (max-height:640px){.cards{display:none}.logo{width:96px;height:96px}h1{font-size:36px}}
 </style>
 </head>
@@ -58,8 +60,8 @@
   <div class="meta" id="meta"></div>
 
   <div class="cards">
-    <div class="card"><h2>RP Assist</h2><p>Follows the scene, tells you when it's your turn, and drafts posts in your character's voice for you to edit and send.</p></div>
-    <div class="card"><h2>Character Builder</h2><p>Build a character sheet with Claude, refine it in plain words, use it in any sim and save it to Google Docs.</p></div>
+    <div class="card"><h2>RP Assist</h2><p>Follows the scene and tells you when it's your turn. Optionally, Claude drafts posts in your character's voice for you to edit and send.</p></div>
+    <div class="card"><h2>Character Builder</h2><p>Build a character sheet by hand or with Claude's help, use it in any sim and save it to Google Docs.</p></div>
     <div class="card"><h2>RP chat channels</h2><p><code>/4</code> emote as your character, <code>/3</code> narrate, <code>/5&nbsp;Name:</code> speak as anyone. Turn RP on per sim with <code>/rp&nbsp;on</code>.</p></div>
     <div class="card"><h2>Claude bridge</h2><p>Claude can read the scene, help with scripts and objects, and work alongside you while you're in-world.</p></div>
   </div>
@@ -80,6 +82,7 @@
   Based on Firestorm by The Phoenix Firestorm Project &middot;
   <a href="https://status.secondlifegrid.net/" target="_external">Grid status</a> &middot;
   <a href="https://www.firestormviewer.org/" target="_external">Firestorm</a>
+  <div class="ai">Made by Meltonian with Claude, an AI model by Anthropic &middot; AI can make mistakes &middot; The AI features are optional: everything else works without them.</div>
 </footer>
 
 <div class="waves">

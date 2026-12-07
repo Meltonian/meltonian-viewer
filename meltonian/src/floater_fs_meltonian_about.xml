@@ -4,36 +4,50 @@
  positioning="centered"
  legacy_header_height="18"
  can_resize="false"
- height="596"
+ height="600"
  width="470"
  layout="topleft"
  name="fs_meltonian_about"
  single_instance="true"
  save_rect="true"
  title="About Meltonian">
-  <icon name="logo" image_name="login_fs_logo" left="16" top="28" width="72" height="72" follows="left|top" />
-  <text name="heading" left="102" top="34" width="350" height="22" font="SansSerifHuge" follows="left|top">The Meltonian</text>
-  <text name="intro" left="102" top="60" width="352" height="48" wrap="true" follows="left|top">Independent writing, publishing and software. Meltonian Viewer is one of the projects; here is where the rest of the work lives.</text>
-  <text name="title_substack" left="16" top="118" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Substack</text>
-  <text name="desc_substack" left="16" top="136" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Long-form essays and multi-part series on politics, economics and corporate power.</text>
-  <button name="open_substack" label="Open" left="372" top="128" width="80" height="23" follows="left|top" />
-  <text name="title_medium" left="16" top="180" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Medium</text>
-  <text name="desc_medium" left="16" top="198" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Science, ADHD and neurodivergence, AI and writing, and new work in quantum physics.</text>
-  <button name="open_medium" label="Open" left="372" top="190" width="80" height="23" follows="left|top" />
-  <text name="title_kdp" left="16" top="242" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Meltonian Technical books</text>
-  <text name="desc_kdp" left="16" top="260" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Science, Technology, Life After 50: researched guides on Amazon KDP covering health, money, tech and work.</text>
-  <button name="open_kdp" label="Open" left="372" top="252" width="80" height="23" follows="left|top" />
-  <text name="title_etsy" left="16" top="304" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Etsy shop</text>
-  <text name="desc_etsy" left="16" top="322" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Nautical humor, neurodivergent pride and programmer designs on shirts, mugs and more.</text>
-  <button name="open_etsy" label="Open" left="372" top="314" width="80" height="23" follows="left|top" />
-  <text name="title_news" left="16" top="366" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">The Meltonian Weekly</text>
-  <text name="desc_news" left="16" top="384" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">The newsletter: everything new from The Meltonian, once a week.</text>
-  <button name="open_news" label="Open" left="372" top="376" width="80" height="23" follows="left|top" />
-  <text name="title_patreon" left="16" top="428" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Patreon</text>
-  <text name="desc_patreon" left="16" top="446" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">Ongoing support for the writing and for projects like this viewer.</text>
-  <button name="open_patreon" label="Open" left="372" top="438" width="80" height="23" follows="left|top" />
-  <text name="title_coffee" left="16" top="490" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest" follows="left|top">Buy Me a Coffee</text>
-  <text name="desc_coffee" left="16" top="508" width="340" height="34" wrap="true" font="SansSerifSmall" follows="left|top">A one-time thank-you, if the viewer has made your RP easier.</text>
-  <button name="open_coffee" label="Open" left="372" top="500" width="80" height="23" follows="left|top" />
-  <text name="footer" left="16" top="566" width="440" height="16" font="SansSerifSmall" text_color="LtGray_50" follows="left|top">Links open in your web browser.</text>
+  <icon name="logo" image_name="login_fs_logo" follows="left|top" layout="topleft" left="16" top="28" width="72" height="72" />
+  <text name="heading" follows="left|top" layout="topleft" left="102" top="34" width="350" height="22" font="SansSerifHuge">The Meltonian</text>
+  <text name="intro" follows="left|top" layout="topleft" left="102" top="60" width="352" height="48" wrap="true">Independent writing, publishing and software. Meltonian Viewer is one of the projects, made with the help of AI; here is where the rest of the work lives.</text>
+  <tab_container name="about_tabs" follows="all" layout="topleft" left="8" top="112" width="454" height="480" tab_position="top">
+    <panel name="links_panel" label="Writing, books and shop" follows="all" layout="topleft">
+      <text name="title_substack" follows="left|top" layout="topleft" left="10" top="8" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Substack</text>
+      <text name="desc_substack" follows="left|top" layout="topleft" left="10" top="26" width="340" height="34" wrap="true" font="SansSerifSmall">Long-form essays and multi-part series on politics, economics and corporate power.</text>
+      <button name="open_substack" follows="left|top" layout="topleft" label="Open" left="362" top="18" width="80" height="23" />
+      <text name="title_medium" follows="left|top" layout="topleft" left="10" top="68" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Medium</text>
+      <text name="desc_medium" follows="left|top" layout="topleft" left="10" top="86" width="340" height="34" wrap="true" font="SansSerifSmall">Science, ADHD and neurodivergence, AI and writing, and new work in quantum physics.</text>
+      <button name="open_medium" follows="left|top" layout="topleft" label="Open" left="362" top="78" width="80" height="23" />
+      <text name="title_kdp" follows="left|top" layout="topleft" left="10" top="128" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Meltonian Technical books</text>
+      <text name="desc_kdp" follows="left|top" layout="topleft" left="10" top="146" width="340" height="34" wrap="true" font="SansSerifSmall">Science, Technology, Life After 50: researched guides on Amazon KDP covering health, money, tech and work.</text>
+      <button name="open_kdp" follows="left|top" layout="topleft" label="Open" left="362" top="138" width="80" height="23" />
+      <text name="title_etsy" follows="left|top" layout="topleft" left="10" top="188" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Etsy shop</text>
+      <text name="desc_etsy" follows="left|top" layout="topleft" left="10" top="206" width="340" height="34" wrap="true" font="SansSerifSmall">Nautical humor, neurodivergent pride and programmer designs on shirts, mugs and more.</text>
+      <button name="open_etsy" follows="left|top" layout="topleft" label="Open" left="362" top="198" width="80" height="23" />
+      <text name="title_news" follows="left|top" layout="topleft" left="10" top="248" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">The Meltonian Weekly</text>
+      <text name="desc_news" follows="left|top" layout="topleft" left="10" top="266" width="340" height="34" wrap="true" font="SansSerifSmall">The newsletter: everything new from The Meltonian, once a week.</text>
+      <button name="open_news" follows="left|top" layout="topleft" label="Open" left="362" top="258" width="80" height="23" />
+      <text name="title_patreon" follows="left|top" layout="topleft" left="10" top="308" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Patreon</text>
+      <text name="desc_patreon" follows="left|top" layout="topleft" left="10" top="326" width="340" height="34" wrap="true" font="SansSerifSmall">Ongoing support for the writing and for projects like this viewer.</text>
+      <button name="open_patreon" follows="left|top" layout="topleft" label="Open" left="362" top="318" width="80" height="23" />
+      <text name="title_coffee" follows="left|top" layout="topleft" left="10" top="368" width="330" height="16" font="SansSerifBold" text_color="SchemeLightest">Buy Me a Coffee</text>
+      <text name="desc_coffee" follows="left|top" layout="topleft" left="10" top="386" width="340" height="34" wrap="true" font="SansSerifSmall">A one-time thank-you, if the viewer has made your RP easier.</text>
+      <button name="open_coffee" follows="left|top" layout="topleft" label="Open" left="362" top="378" width="80" height="23" />
+      <text name="links_footer" follows="left|top" layout="topleft" left="10" top="432" width="430" height="16" font="SansSerifSmall" text_color="LtGray_50">Links open in your web browser.</text>
+    </panel>
+    <panel name="ai_panel" label="AI and credits" follows="all" layout="topleft">
+      <text name="ai_made_title" follows="left|top" layout="topleft" left="10" top="8" width="430" height="16" font="SansSerifBold" text_color="SchemeLightest">Made with AI</text>
+      <text name="ai_made" follows="left|top" layout="topleft" left="10" top="26" width="430" height="76" wrap="true">The Meltonian additions to this viewer (RP Assist, the Character Builder, the RP chat channels, the Claude bridge, the theme, the About Meltonian window and the login page) were created by Meltonian working with Claude, an AI model made by Anthropic. Claude wrote most of the new code; Meltonian directed the work, tested it and decides what ships.</text>
+      <text name="ai_disclaimer_title" follows="left|top" layout="topleft" left="10" top="112" width="430" height="16" font="SansSerifBold" text_color="SchemeLightest">AI disclaimer</text>
+      <text name="ai_disclaimer" follows="left|top" layout="topleft" left="10" top="130" width="430" height="90" wrap="true">AI can be wrong. Drafts, character sheets, highlights and recaps from Claude are suggestions: read and edit them before you use them. Nothing goes into chat unless you send it. When you use an AI feature, the scene text and character notes it needs are sent to Anthropic with your own API key. Respect your sim's rules on AI use and your RP partners' wishes.</text>
+      <text name="ai_optional_title" follows="left|top" layout="topleft" left="10" top="230" width="430" height="16" font="SansSerifBold" text_color="SchemeLightest">AI is optional</text>
+      <text name="ai_optional" follows="left|top" layout="topleft" left="10" top="248" width="430" height="90" wrap="true">You never have to use AI. Without an API key, the scene log, turn alerts, RP chat channels (/3, /4, /5), the RP titler, speaker colours, scene export and building characters by hand all still work. Claude is only used once you add your own key and press a button that asks for it, such as Draft or Develop with Claude.</text>
+      <text name="credits_title" follows="left|top" layout="topleft" left="10" top="348" width="430" height="16" font="SansSerifBold" text_color="SchemeLightest">Credits</text>
+      <text name="credits" follows="left|top" layout="topleft" left="10" top="366" width="430" height="62" wrap="true">Meltonian Viewer is based on Firestorm by The Phoenix Firestorm Project and the Second Life viewer by Linden Lab, used under the LGPL. See Help, About Meltonian Viewer for their full credits and licenses.</text>
+    </panel>
+  </tab_container>
 </floater>

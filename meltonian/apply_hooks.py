@@ -465,4 +465,12 @@ edit("skins/default/xui/en/menu_viewer.xml",
 """,
 'name="About Meltonian"')
 
+
+# 23. About Meltonian Viewer: AI credit and "AI is optional" under the Meltonian additions line
+edit("skins/default/xui/en/strings.xml",
+"Meltonian additions: RP Assist, Character Builder, RP chat channels, Claude bridge.\n",
+"Meltonian additions: RP Assist, Character Builder, RP chat channels, Claude bridge.\n"
+"Made by Meltonian with Claude, an AI model by Anthropic. AI can make mistakes, and the AI features are optional: see Help, About Meltonian.\n",
+"the AI features are optional")
+
 print("changed:", changed or "nothing")
