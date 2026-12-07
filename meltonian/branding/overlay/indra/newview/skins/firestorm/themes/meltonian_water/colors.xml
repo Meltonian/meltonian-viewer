@@ -92,4 +92,11 @@
 	<color
 	 name="GroupNotifyDimmedTextColor"
 	 value="0.430 0.467 0.500 1" />
+	<!-- login screen bar -->
+	<color
+	 name="DkGrayLogin"
+	 value="0.110 0.124 0.137 1" />
+	<color
+	 name="PanelDark"
+	 value="0.062 0.071 0.078 1" />
 </colors>

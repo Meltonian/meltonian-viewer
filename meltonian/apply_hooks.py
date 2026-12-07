@@ -366,4 +366,61 @@ edit("installers/windows/installer_template.nsi",
 'WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "DisplayName" "Meltonian Viewer" ; <FS:Meltonian>\n',
 '"DisplayName" "Meltonian Viewer"')
 
+
+# 20. "Firestorm" mode's preset file forces the grey/orange theme; use the water theme there too
+edit("app_settings/settings_firestorm.xml",
+"  <key>SkinCurrentTheme</key>\n"
+"  <map>\n"
+"    <key>Comment</key>\n"
+"    <string>The selected theme for the current skin.</string>\n"
+"    <key>Persist</key>\n"
+"    <integer>1</integer>\n"
+"    <key>Type</key>\n"
+"    <string>String</string>\n"
+"    <key>Value</key>\n"
+"    <string>grey</string>\n",
+"  <key>SkinCurrentTheme</key>\n"
+"  <map>\n"
+"    <key>Comment</key>\n"
+"    <string>The selected theme for the current skin. [Meltonian default: water]</string>\n"
+"    <key>Persist</key>\n"
+"    <integer>1</integer>\n"
+"    <key>Type</key>\n"
+"    <string>String</string>\n"
+"    <key>Value</key>\n"
+"    <string>meltonian_water</string>\n",
+"[Meltonian default: water]")
+
+# 21. local Meltonian login page instead of Firestorm's web page (MeltonianLoginPage = FALSE restores theirs)
+edit("fspanellogin.cpp",
+"void FSPanelLogin::loadLoginPage()\n{\n    if (!sInstance) return;\n",
+"void FSPanelLogin::loadLoginPage()\n{\n    if (!sInstance) return;\n"
+"\n"
+"    // <FS:Meltonian> our own login page, shipped in skins/default/html/meltonian/login/\n"
+"    if (gSavedSettings.getBOOL(\"MeltonianLoginPage\"))\n"
+"    {\n"
+"        const std::string& d = gDirUtilp->getDirDelimiter();\n"
+"        std::string page = gDirUtilp->getDefaultSkinDir() + d + \"html\" + d + \"meltonian\" + d + \"login\" + d + \"index.html\";\n"
+"        if (LLFile::isfile(page))\n"
+"        {\n"
+"            LLSD q;\n"
+"            q[\"version\"] = llformat(\"%s (%d)\", LLVersionInfo::getInstance()->getShortVersion().c_str(), LLVersionInfo::getInstance()->getBuild());\n"
+"            q[\"grid\"] = LLGridManager::getInstance()->getGridId();\n"
+"            std::string url = \"file:///\" + page + LLURI::mapToQueryString(q);\n"
+"            LLMediaCtrl* web_browser = sInstance->getChild<LLMediaCtrl>(\"login_html\");\n"
+"            if (web_browser->getCurrentNavUrl() != url)\n"
+"            {\n"
+"                web_browser->navigateTo(url, HTTP_CONTENT_TEXT_HTML);\n"
+"            }\n"
+"            return;\n"
+"        }\n"
+"    }\n"
+"    // </FS:Meltonian>\n",
+"MeltonianLoginPage")
+edit("app_settings/settings.xml",
+"    <key>MeltonianBridgeAutoStart</key>\n",
+setting("MeltonianLoginPage", "Boolean", 1, "[Meltonian] Show the Meltonian Viewer login page instead of Firestorm's web page.")
++ "    <key>MeltonianBridgeAutoStart</key>\n",
+"<key>MeltonianLoginPage</key>")
+
 print("changed:", changed or "nothing")
