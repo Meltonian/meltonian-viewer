@@ -78,6 +78,8 @@ echo.
 echo Published: https://github.com/%REPO%/releases/tag/%TAG%
 if /i "%~1"=="stable" echo Download link for Medium: https://github.com/%REPO%/releases/latest
 del "%ROOT%\release\%ASSET%" 2>nul
+REM used notes are kept as release\notes-<tag>.md so the next release starts fresh
+if exist "%ROOT%\release_notes.md" move /y "%ROOT%\release_notes.md" "%ROOT%\release\notes-%TAG%.md" >nul
 pause
 exit /b 0
 :stop
