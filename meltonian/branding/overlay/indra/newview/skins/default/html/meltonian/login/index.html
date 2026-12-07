@@ -7,6 +7,7 @@
   :root{--deep:#061a2b;--sea:#0d3b5c;--ocean:#1f6f9a;--aqua:#40c4d6;--foam:#d6f4f8;--ink:#e9f7fa;--mute:#9fc6d4}
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column}
   body{font-family:"Segoe UI",Tahoma,sans-serif;color:var(--ink);
     background:radial-gradient(ellipse at 50% -10%,#2a85b3 0%,#145076 32%,var(--sea) 55%,var(--deep) 100%);}
   /* light shafts from the surface */
@@ -18,7 +19,7 @@
   .bubble{position:fixed;bottom:-20px;border-radius:50%;border:1px solid rgba(214,244,248,.45);
     background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.35),rgba(214,244,248,.05) 60%);animation:rise linear infinite}
   @keyframes rise{to{transform:translateY(-110vh) translateX(20px);opacity:0}}
-  main{position:relative;z-index:2;height:calc(100% - 190px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 40px 0;text-align:center}
+  main{position:relative;z-index:2;flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 40px 0;text-align:center}
   .logo{width:132px;height:132px;filter:drop-shadow(0 8px 26px rgba(0,0,0,.45))}
   h1{margin-top:14px;font-weight:300;font-size:46px;letter-spacing:.06em}
   h1 b{font-weight:600}
@@ -42,7 +43,7 @@
   .news .t{font-size:12.5px;line-height:1.35;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .tip{margin-top:26px;min-height:22px;font-size:13.5px;color:var(--foam);opacity:.9;transition:opacity .6s}
   .tip span{color:var(--aqua);font-weight:600;margin-right:6px}
-  footer{position:fixed;left:0;right:0;bottom:178px;z-index:2;text-align:center;font-size:11.5px;color:var(--mute);opacity:.8}
+  footer{position:relative;flex:none;margin:14px 0 178px;padding:0 20px;z-index:2;text-align:center;font-size:11.5px;color:var(--mute);opacity:.8}
   footer a{color:var(--aqua);text-decoration:none}
   footer a:hover{text-decoration:underline}
   footer .ai{margin-top:5px;font-size:11px;opacity:.85}
@@ -54,10 +55,12 @@
   .w2{animation:drift 15s linear infinite reverse;opacity:.75}
   .w3{animation:drift 10s linear infinite}
   @keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-  @media (max-height:800px){.tip{display:none}}
-  @media (max-height:900px){body.has-news .tip{display:none}}
-  @media (max-height:720px){.news{display:none}}
-  @media (max-height:640px){.cards{display:none}.logo{width:96px;height:96px}h1{font-size:36px}}
+  /* fit(): steps the page down until it fits above the footer */
+  body.f1 .tip{display:none}
+  body.f2 .logo{width:96px;height:96px} body.f2 h1{font-size:36px;margin-top:8px}
+  body.f3 .news{display:none}
+  body.f4 .cards{display:none}
+  body.f5 .logo{display:none}
 </style>
 </head>
 <body>
@@ -143,6 +146,14 @@
   var tip=document.getElementById('tip'), i=Math.floor(Math.random()*tips.length);
   function show(){ tip.style.opacity=0; setTimeout(function(){ tip.innerHTML='<span>Tip</span>'+tips[i%tips.length]; tip.style.opacity=.9; i++; },600); }
   show(); setInterval(show,9000);
+
+  // the viewer window can be any size: drop the less important parts until nothing overlaps the footer
+  function fit(){
+    var m=document.querySelector('main'), body=document.body;
+    body.className=body.className.replace(/\s*f\d/g,'');
+    for(var lv=1; lv<=5 && m.scrollHeight>m.clientHeight+1; lv++) body.className+=' f'+lv;
+  }
+  fit(); window.addEventListener('resize',fit); window.addEventListener('load',fit);
 
   // a few slow bubbles
   var b=document.getElementById('bubbles');
