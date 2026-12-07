@@ -298,4 +298,72 @@ setting("RPAssistOpenOnAlert", "Boolean", 1, "[Meltonian] Bring the RP Assist wi
 + "    <key>MeltonianBridgeAutoStart</key>\n",
 "RPAssistOpenOnAlert")
 
+
+# ---------------------------------------------------------------------------
+# Branding: "Meltonian Viewer" with the Meltonian Water theme.
+# Shown names only; the settings folder, exe and install folder keep their
+# internal names so nothing already saved moves.
+# ---------------------------------------------------------------------------
+
+# 16. shown name, plus a credit line at the top of Help > About
+edit("skins/default/xui/en/strings.xml",
+'\t<string name="APP_NAME">Firestorm</string>\n\t<string name="CAPITALIZED_APP_NAME">FIRESTORM</string>\n',
+'\t<string name="APP_NAME">Meltonian Viewer</string><!-- FS:Meltonian -->\n\t<string name="CAPITALIZED_APP_NAME">MELTONIAN VIEWER</string>\n',
+'<string name="APP_NAME">Meltonian Viewer</string>')
+edit("skins/default/xui/en/strings.xml",
+"([ADDRESS_SIZE]bit / [SIMD]) ([CHANNEL]) [BUILD_TYPE]\n",
+"([ADDRESS_SIZE]bit / [SIMD]) ([CHANNEL]) [BUILD_TYPE]\n"
+"Based on Firestorm by The Phoenix Firestorm Project. Meltonian additions: RP Assist, Character Builder, RP chat channels, Claude bridge.\n",
+"Meltonian additions:")
+
+# 17. window title: "Meltonian Viewer 7.4.0.12345"
+edit("llappviewer.cpp",
+"    gWindowTitle = LLVersionInfo::getInstance()->getChannelAndVersion();    // <FS:CR>\n",
+"    gWindowTitle = LLVersionInfo::getInstance()->getChannelAndVersion();    // <FS:CR>\n"
+"    gWindowTitle = LLTrans::getString(\"APP_NAME\") + \" \" + LLVersionInfo::getInstance()->getVersion(); // <FS:Meltonian>\n",
+"getVersion(); // <FS:Meltonian>")
+
+# 18. the Meltonian Water theme in Preferences > Skins, and the default theme
+edit("skins/skins.xml",
+"        <!-- Thea Brianna's blue theme -->\n",
+"        <!-- FS:Meltonian water theme -->\n"
+"        <map>\n"
+"          <key>name</key>\n"
+"          <string>Meltonian Water</string>\n"
+"          <key>folder</key>\n"
+"          <string>meltonian_water</string>\n"
+"        </map>\n"
+"        <!-- Thea Brianna's blue theme -->\n",
+"meltonian_water")
+edit("app_settings/settings.xml",
+"      <string>The selected theme for the current skin.</string>\n"
+"      <key>Persist</key>\n"
+"      <integer>1</integer>\n"
+"      <key>Type</key>\n"
+"      <string>String</string>\n"
+"      <key>Value</key>\n"
+"      <string>grey</string>\n",
+"      <string>The selected theme for the current skin. [Meltonian default: water]</string>\n"
+"      <key>Persist</key>\n"
+"      <integer>1</integer>\n"
+"      <key>Type</key>\n"
+"      <string>String</string>\n"
+"      <key>Value</key>\n"
+"      <string>meltonian_water</string>\n",
+"[Meltonian default: water]")
+
+# 19. installer: Start menu / desktop shortcut and title bar say "Meltonian Viewer"
+edit("viewer_manifest.py",
+"            substitution_strings['caption'] = self.app_name() + ' ${VERSION}'\n",
+"            substitution_strings['caption'] = 'Meltonian Viewer ${VERSION}' # <FS:Meltonian>\n",
+"'Meltonian Viewer ${VERSION}'")
+edit("viewer_manifest.py",
+'            !define SHORTCUT   "%(app_name)s"\n',
+'            !define SHORTCUT   "Meltonian Viewer"\n',
+'!define SHORTCUT   "Meltonian Viewer"')
+edit("installers/windows/installer_template.nsi",
+'WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "DisplayName" "$INSTNAME"\n',
+'WriteRegStr SHELL_CONTEXT "${MSUNINSTALL_KEY}" "DisplayName" "Meltonian Viewer" ; <FS:Meltonian>\n',
+'"DisplayName" "Meltonian Viewer"')
+
 print("changed:", changed or "nothing")

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<!-- Meltonian Viewer "Water" theme: deep-sea slate greys, ocean blue emphasis,
+     seafoam accents. Overrides only; everything else comes from the Firestorm skin. -->
+<colors>
+	<color
+	 name="ltgrey123"
+	 value="0.270 0.304 0.333 1" />
+	<color
+	 name="drkgrey123"
+	 value="0.195 0.220 0.243 1" />
+	<color
+	 name="AccentColor"
+	 value="0.550 0.880 0.900 1" />
+	<color
+	 name="EmphasisColor"
+	 value="0.180 0.420 0.560 1" />
+	<color
+	 name="SchemeLightest"
+	 value="0.490 0.720 0.800 1" />
+	<color
+	 name="SchemeLightest_35"
+	 value="0.490 0.720 0.800 0.35" />
+	<color
+	 name="SchemeDark"
+	 value="0.150 0.330 0.450 1" />
+	<color
+	 name="EmphasisColor_13"
+	 value="0.170 0.620 0.850 0.13" />
+	<color
+	 name="EmphasisColor_35"
+	 value="0.170 0.620 0.850 0.35" />
+	<color
+	 name="DkGray"
+	 value="0.100 0.113 0.125 1" />
+	<color
+	 name="DkGray_66"
+	 value="0.100 0.113 0.125 0.66" />
+	<color
+	 name="DkGray_86"
+	 value="0.100 0.113 0.125 0.86" />
+	<color
+	 name="DkGray2"
+	 value="0.135 0.153 0.169 1" />
+	<color
+	 name="MouseGray"
+	 value="0.153 0.173 0.191 1" />
+	<color
+	 name="SL-Background_Light"
+	 value="0.100 0.113 0.125 1" />
+	<color
+	 name="SL-Background"
+	 value="0.100 0.113 0.125 1" />
+	<color
+	 name="SL-Background_50"
+	 value="0.100 0.113 0.125 0.5" />
+	<color
+	 name="SL-Background_66"
+	 value="0.100 0.113 0.125 0.66" />
+	<color
+	 name="SL-Silver"
+	 value="0.701 0.727 0.750 1" />
+	<color
+	 name="SL-MidGray_50"
+	 value="0.644 0.674 0.700 0.5" />
+	<color
+	 name="SL-MidDkGray"
+	 value="0.430 0.467 0.500 1" />
+	<color
+	 name="SL-MidDkGray_50"
+	 value="0.430 0.467 0.500 0.5" />
+	<color
+	 name="SL-Titanium_25"
+	 value="0.200 0.227 0.250 0.25" />
+	<color
+	 name="SL-Titanium"
+	 value="0.240 0.272 0.300 1" />
+	<color
+	 name="SL-DkTitanium"
+	 value="0.192 0.218 0.240 1" />
+	<color
+	 name="SL-TitaniumGray"
+	 value="0.332 0.368 0.400 1" />
+	<color
+	 name="OldGray_63"
+	 value="0.194 0.220 0.243 0.63" />
+	<color
+	 name="Titanium_0"
+	 value="0.240 0.272 0.300 0" />
+	<color
+	 name="TextFgColor"
+	 value="0.082 0.092 0.102 1" />
+	<color
+	 name="GroupNotifyDimmedTextColor"
+	 value="0.430 0.467 0.500 1" />
+</colors>

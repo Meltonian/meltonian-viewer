@@ -23,6 +23,8 @@ echo Applying Meltonian changes...
 copy /y "%ROOT%meltonian\src\*.cpp" "%SRC%\indra\newview\" >nul
 copy /y "%ROOT%meltonian\src\*.h" "%SRC%\indra\newview\" >nul
 copy /y "%ROOT%meltonian\src\*.xml" "%SRC%\indra\newview\skins\default\xui\en\" >nul
+REM branding: theme, icons, installer icons (same layout as phoenix-firestorm)
+robocopy "%ROOT%meltonian\branding\overlay" "%SRC%" /E /NJH /NJS /NP /NFL /NDL >nul
 python "%ROOT%meltonian\apply_hooks.py" "%SRC%"
 if errorlevel 1 (
   echo Meltonian hooks failed to apply - upstream code changed. Stopping.
@@ -45,6 +47,13 @@ echo.
 echo [2/2] Building (this takes a long time)...
 call autobuild build -A 64 -c %CONFIG% --no-configure 2>&1 | C:\cygwin64\bin\tee.exe -a "%LOG%"
 echo === build script finished %DATE% %TIME% === >> "%LOG%"
+REM copy the installer just built to the NAS (sync ran before the build, so its copy is the previous one)
+for /f "delims=" %%F in ('dir /b /o-d "%SRC%\build-vc180-64\newview\Release\*_Setup.exe" 2^>nul') do (
+  robocopy "%SRC%\build-vc180-64\newview\Release" "\\TRUENAS\storage-share\FirestormBuild-sync\installers" "%%F" /NJH /NJS /NP >nul 2>&1
+  echo Installer: %SRC%\build-vc180-64\newview\Release\%%F
+  goto copied
+)
+:copied
 :end
 echo.
 echo Done. Log: %LOG%
