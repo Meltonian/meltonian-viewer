@@ -38,6 +38,7 @@ public:
     ~FSFloaterRPAssist() override;
 
     bool postBuild() override;
+    bool handleToolTip(S32 x, S32 y, MASK mask) override;   // Meltonian tooltip timing
     void onOpen(const LLSD& key) override;
 
     // Roleplay menu: "Meltonian.RPAssistTab", "Meltonian.RPToggle", "Meltonian.RPCheck", "Meltonian.OpenURL"

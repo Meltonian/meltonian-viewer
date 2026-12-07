@@ -12,6 +12,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "fsmeltoniantips.h"
 #include "fsfloateroutfits.h"
 
 #include "fsrplooks.h"
@@ -310,4 +311,9 @@ void FSFloaterOutfits::onSetTag()
                           : llformat("Tagged %d outfit(s) ", n) + "[" + tag + "].");
     mDirty = true;
     refreshFilter();
+}
+
+bool FSFloaterOutfits::handleToolTip(S32 x, S32 y, MASK mask)
+{
+    return FSMeltonianTips::handleToolTip(this, x, y, mask) || LLFloater::handleToolTip(x, y, mask);
 }

@@ -564,4 +564,20 @@ setting("RPAssistProvider", "String", "anthropic", "[Meltonian] AI service for R
 + "    <key>MeltonianBridgeAutoStart</key>\n",
 "RPAssistProvider")
 
+# 30. tooltips for the Meltonian windows: their own delay, kept up while the cursor stays on a control
+edit("CMakeLists.txt",
+"    fsmeltonianfeed.cpp\n",
+"    fsmeltonianfeed.cpp\n    fsmeltoniantips.cpp\n",
+"fsmeltoniantips.cpp")
+edit("CMakeLists.txt",
+"    fsmeltonianfeed.h\n",
+"    fsmeltonianfeed.h\n    fsmeltoniantips.h\n",
+"fsmeltoniantips.h")
+edit("app_settings/settings.xml",
+"    <key>MeltonianBridgeAutoStart</key>\n",
+setting("MeltonianShowTooltips", "Boolean", 1, "[Meltonian] Show tooltips in RP Assist, the outfit organizer and About Meltonian.")
++ setting("MeltonianTooltipDelay", "F32", 1.5, "[Meltonian] Seconds the cursor must rest on a control in the Meltonian windows before its tooltip appears.")
++ "    <key>MeltonianBridgeAutoStart</key>\n",
+"MeltonianShowTooltips")
+
 print("changed:", changed or "nothing")

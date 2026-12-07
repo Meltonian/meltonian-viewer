@@ -12,6 +12,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "fsmeltoniantips.h"
 #include "fsfloaterrpassist.h"
 
 #include "fsrpassist.h"
@@ -1384,4 +1385,9 @@ void FSFloaterRPAssist::registerMenuCallbacks()
     {
         LLWeb::loadURLExternal(param.asString());
     });
+}
+
+bool FSFloaterRPAssist::handleToolTip(S32 x, S32 y, MASK mask)
+{
+    return FSMeltonianTips::handleToolTip(this, x, y, mask) || LLFloater::handleToolTip(x, y, mask);
 }
