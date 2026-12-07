@@ -21,6 +21,7 @@
 
 #include "llsingleton.h"
 #include "llsd.h"
+#include "lluuid.h"
 #include "v4color.h"
 
 #include <boost/signals2.hpp>
@@ -36,6 +37,7 @@
 class FSRPAssistTimer;
 class LLChat;
 class LLUIColor;
+class LLUICtrl;
 
 class FSRPAssist : public LLSingleton<FSRPAssist>
 {
@@ -53,6 +55,7 @@ public:
         bool        ooc = false;
         bool        me = false;
         bool        obj = false;
+        LLUUID      agent;      // the avatar behind the post (wearer, for a titler)
     };
 
     struct Alert
@@ -76,6 +79,20 @@ public:
         std::vector<Option> options;    // assistant turns
     };
 
+    // One person in the current scene, for the roster. Sorted with whoever posted longest ago first,
+    // which in a round-robin scene is the posting order: the first row is up next.
+    struct RosterRow
+    {
+        std::string name;
+        LLUUID      agent;
+        F64         last_post = 0.0;
+        S32         posts = 0;
+        bool        me = false;
+        bool        posted_since = false;   // has posted since your last post
+        bool        typing = false;
+        bool        next = false;
+    };
+
     struct Highlight
     {
         S32                      id = 0;
@@ -94,6 +111,7 @@ public:
         CHANGED_PROFILES   = 1 << 3,
         CHANGED_HIGHLIGHTS = 1 << 4,
         CHANGED_STATUS     = 1 << 5,
+        CHANGED_ROSTER     = 1 << 6,
         CHANGED_ALL        = 0xFFFFFFFF
     };
     typedef boost::signals2::signal<void(U32)> changed_signal_t;
@@ -121,6 +139,14 @@ public:
     // Nearby chat hook (LLViewerChat::getChatColor): colour RP speakers while a character is active.
     static void               colorizeChat(const LLChat& chat, LLUIColor& color);
     std::string               transcript(S32 since_seq = 0) const;
+    std::vector<RosterRow>    roster() const;
+
+    // ---- post length
+    // How a chat-bar line (or an RP Assist post) will go out: its size in bytes, how many chat lines it
+    // becomes, and the per-line limit. /4, /3 and /5 lines are counted as the titler will send them.
+    static void               lengthInfo(const std::string& text, S32& bytes, S32& parts, S32& limit);
+    // Chat bar hook (FSNearbyChat::handleChatBarKeystroke): keeps a small length counter on the bar.
+    static void               onChatBarKeystroke(LLUICtrl* source);
 
     // ---- RP on/off for the current region
     // On by default in regions listed on a character; off elsewhere. Your choice is remembered per region.
@@ -171,6 +197,11 @@ public:
     // mode: "auto", "emote" or "say"
     void                      sendInWorld(const std::string& text, const std::string& mode);
 
+    // ---- continuity check (optional AI)
+    // Claude reads the post against the character sheet, notes, sources and the scene, and lists contradictions.
+    void                      checkContinuity(const std::string& post, result_cb_t cb);
+    bool                      continuityBusy() const { return mCheckBusy; }
+
     // ---- test mode
     bool                      testMode() const { return mTestMode; }
     void                      setTestMode(bool on);
@@ -208,7 +239,8 @@ public:
 private:
     // scene
     void        resetScene();
-    void        addEntry(const std::string& speaker, const std::string& message, F64 ts, bool me, bool obj);
+    void        addEntry(const std::string& speaker, const std::string& message, F64 ts, bool me, bool obj,
+                         const LLUUID& agent = LLUUID::null);
     void        evaluate(const Entry& e);
     void        raise(const std::string& reason, const Entry& e);
     void        maybeWatch(const Entry& e);
@@ -288,6 +320,9 @@ private:
     bool                        mNpcAgain = false;
 
     bool                        mBuilderBusy = false;
+    bool                        mCheckBusy = false;
+    std::set<LLUUID>            mTypingNow;     // scene members typing at the last roster check
+    F64                         mLastRosterTick = 0.0;
 
     // highlights
     struct Pending { std::vector<S32> seqs; F64 due = 0.0; };

@@ -47,6 +47,7 @@ private:
     void refreshAll();
     void refreshTop();
     void refreshScene();
+    void refreshRoster();
     void refreshAlert();
     void refreshDraft();
     void refreshHighlights();
@@ -67,6 +68,8 @@ private:
     void onSendInWorld();
     void onPostTest();
     void onCopyPost();
+    void onCheckContinuity();
+    void updatePostLength();
 
     // characters
     void onProfileSelect();
@@ -120,6 +123,8 @@ private:
 
     LLScrollListCtrl* mOptionsList = nullptr;
     LLTextEditor*     mPostEditor = nullptr;
+    LLScrollListCtrl* mRosterList = nullptr;
+    LLTextBox*        mPostLen = nullptr;
     LLComboBox*       mSendMode = nullptr;
     std::vector<std::pair<S32, S32>> mOptionIndex;   // list row -> (display item, option)
     size_t            mShownDisplayCount = 0;

@@ -130,6 +130,8 @@ bool FSFloaterRPAssist::postBuild()
     mTestPanel        = getChild<LLLayoutPanel>("test_panel");
     mOptionsList      = getChild<LLScrollListCtrl>("options_list");
     mPostEditor       = getChild<LLTextEditor>("post_editor");
+    mRosterList       = getChild<LLScrollListCtrl>("roster_list");
+    mPostLen          = getChild<LLTextBox>("post_len");
     mSendMode         = getChild<LLComboBox>("send_mode");
     mHighlightsLog    = getChild<LLTextEditor>("highlights_log");
     mRecapCombo       = getChild<LLComboBox>("recap_combo");
@@ -198,6 +200,8 @@ bool FSFloaterRPAssist::postBuild()
     getChild<LLButton>("send_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onSendInWorld(); });
     getChild<LLButton>("post_test_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onPostTest(); });
     getChild<LLButton>("copy_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onCopyPost(); });
+    getChild<LLButton>("check_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onCheckContinuity(); });
+    mPostEditor->setKeystrokeCallback([this](LLTextEditor*) { updatePostLength(); });
 
     // highlights
     getChild<LLButton>("watch_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
@@ -290,6 +294,7 @@ void FSFloaterRPAssist::onEngineChanged(U32 what)
 {
     if (what & (FSRPAssist::CHANGED_SCENE | FSRPAssist::CHANGED_PROFILES)) refreshTop();
     if (what & FSRPAssist::CHANGED_SCENE) refreshScene();
+    if (what & (FSRPAssist::CHANGED_SCENE | FSRPAssist::CHANGED_ROSTER | FSRPAssist::CHANGED_PROFILES)) refreshRoster();
     if (what & FSRPAssist::CHANGED_ALERT)
     {
         refreshAlert();
@@ -321,6 +326,7 @@ void FSFloaterRPAssist::refreshAll()
 {
     refreshTop();
     refreshScene();
+    refreshRoster();
     refreshAlert();
     refreshDraft();
     refreshHighlights();
@@ -429,6 +435,66 @@ void FSFloaterRPAssist::refreshScene()
     if (!keep.empty()) mRecapCombo->selectByValue(LLSD(keep));
 }
 
+void FSFloaterRPAssist::refreshRoster()
+{
+    if (!mRosterList) return;
+    const FSRPAssist& rp = FSRPAssist::instance();
+    const F64 now = LLDate::now().secondsSinceEpoch();
+    const std::vector<FSRPAssist::RosterRow> rows = rp.roster();
+    mRosterList->deleteAllItems();
+    if (rows.empty())
+    {
+        mRosterList->setCommentText(rp.rpActive() ? "No one has posted in this scene yet."
+                                                  : "RP is off in this region. Tick \"RP here\" when a scene starts.");
+        return;
+    }
+    const LLColor4 mine(0.55f, 0.75f, 1.0f, 1.f);
+    const LLColor4 dim(0.6f, 0.6f, 0.6f, 1.f);
+    const LLColor4 turn(1.0f, 0.85f, 0.35f, 1.f);
+    for (const FSRPAssist::RosterRow& r : rows)
+    {
+        std::string last = "not yet";
+        if (r.last_post > 0.0)
+        {
+            const S32 secs = (S32)llmax(0.0, now - r.last_post);
+            last = secs < 60 ? std::string("just now")
+                 : secs < 3600 ? llformat("%d min ago", secs / 60)
+                 : llformat("%d h %d min ago", secs / 3600, (secs % 3600) / 60);
+        }
+        std::string since;
+        if (r.me) since = r.next ? "your turn" : "";
+        else if (rp.hasPosted()) since = r.posted_since ? "posted" : "not yet";
+
+        LLSD row;
+        row["columns"][0]["column"] = "next";
+        row["columns"][0]["value"] = r.next ? "\xE2\x96\xB6" : "";
+        row["columns"][1]["column"] = "name";
+        row["columns"][1]["value"] = r.me ? r.name + " (you)" : r.name;
+        row["columns"][2]["column"] = "last";
+        row["columns"][2]["value"] = last;
+        row["columns"][3]["column"] = "posts";
+        row["columns"][3]["value"] = r.posts > 0 ? llformat("%d", r.posts) : std::string();
+        row["columns"][4]["column"] = "since";
+        row["columns"][4]["value"] = since;
+        row["columns"][5]["column"] = "typing";
+        row["columns"][5]["value"] = r.typing ? "typing..." : "";
+        if (r.next)
+        {
+            for (S32 i = 0; i < 6; ++i) row["columns"][i]["font"]["style"] = "BOLD";
+        }
+        if (LLScrollListItem* item = mRosterList->addElement(row))
+        {
+            if (LLScrollListCell* cell = item->getColumn(0)) cell->setColor(turn);
+            if (LLScrollListCell* cell = item->getColumn(1)) cell->setColor(r.me ? mine : speakerColor(r.name));
+            if (LLScrollListCell* cell = item->getColumn(5)) cell->setColor(turn);
+            if (!r.me && !r.posted_since && rp.hasPosted())
+            {
+                if (LLScrollListCell* cell = item->getColumn(4)) cell->setColor(dim);
+            }
+        }
+    }
+}
+
 void FSFloaterRPAssist::refreshAlert()
 {
     const FSRPAssist::Alert& a = FSRPAssist::instance().alert();
@@ -482,6 +548,7 @@ void FSFloaterRPAssist::refreshDraft()
     if (display.empty())
     {
         mPostEditor->clear();
+        updatePostLength();
     }
     else if (first_new_row >= 0)
     {
@@ -503,6 +570,7 @@ void FSFloaterRPAssist::onOptionSelect()
     const std::vector<FSRPAssist::DisplayItem>& display = FSRPAssist::instance().display();
     if (d < 0 || d >= (S32)display.size() || k < 0 || k >= (S32)display[d].options.size()) return;
     mPostEditor->setText(display[d].options[k].text);
+    updatePostLength();
 }
 
 void FSFloaterRPAssist::onDraft()
@@ -535,6 +603,53 @@ void FSFloaterRPAssist::onPostTest()
     const std::string mode = mSendMode->getValue().asString();
     const bool emote = mode == "emote" || (mode != "say" && (std::islower((unsigned char)text[0]) || text[0] == '\''));
     FSRPAssist::instance().testAddLine("", text, true, emote);
+}
+
+void FSFloaterRPAssist::updatePostLength()
+{
+    if (!mPostLen) return;
+    std::string text = mPostEditor->getText();
+    for (char& c : text)
+    {
+        if (c == '\n' || c == '\r') c = ' ';
+    }
+    if (text.find_first_not_of(' ') == std::string::npos)
+    {
+        mPostLen->setText(LLStringUtil::null);
+        return;
+    }
+    // counted the way Send in world will send it
+    if (gSavedSettings.getString("RPAssistPostVia") != "avatar")
+    {
+        text = llformat("/%d ", llmax(1, gSavedSettings.getS32("RPAssistEmoteChannel"))) + text;
+    }
+    S32 bytes = 0, parts = 0, limit = 1023;
+    FSRPAssist::lengthInfo(text, bytes, parts, limit);
+    mPostLen->setText(parts > 1 ? llformat("%d bytes, sent as %d lines", bytes, parts)
+                                : llformat("%d bytes, one line", bytes));
+    mPostLen->setColor(parts > 1 ? LLColor4(1.f, 0.72f, 0.3f, 1.f) : LLColor4(0.65f, 0.75f, 0.8f, 1.f));
+}
+
+void FSFloaterRPAssist::onCheckContinuity()
+{
+    FSRPAssist& rp = FSRPAssist::instance();
+    if (!rp.hasApiKey())
+    {
+        setLocalStatus("The continuity check uses Claude, which is optional: add an Anthropic API key on the Settings tab to use it.");
+        return;
+    }
+    LLButton* btn = getChild<LLButton>("check_btn");
+    btn->setEnabled(false);
+    LLHandle<LLFloater> handle = getHandle();
+    rp.checkContinuity(mPostEditor->getText(), [handle](bool ok, const std::string& message)
+    {
+        if (FSFloaterRPAssist* self = dynamic_cast<FSFloaterRPAssist*>(handle.get()))
+        {
+            self->getChild<LLButton>("check_btn")->setEnabled(true);
+            self->setLocalStatus(ok ? "Continuity check done. Claude can be wrong; you decide what to change." : message);
+        }
+        if (ok) LLNotificationsUtil::add("GenericAlert", LLSD().with("MESSAGE", "Continuity check\n\n" + message));
+    });
 }
 
 void FSFloaterRPAssist::onCopyPost()

@@ -17,6 +17,11 @@
 #include "fscommon.h"
 #include "fsnearbychathub.h"
 #include "llagent.h"
+#include "llchatentry.h"
+#include "lllineeditor.h"
+#include "lltextbox.h"
+#include "lluictrlfactory.h"
+#include "llvoavatar.h"
 #include "llapp.h"
 #include "llavatarname.h"
 #include "llavatarnamecache.h"
@@ -125,6 +130,33 @@ namespace
         "- Concrete and specific beats generic. Background: two to four paragraphs. titler_title: a short in-world title, under 40 characters.\n"
         "- regions: comma-separated Second Life region names; only change them if asked.\n"
         "- Return only JSON, no prose and no code fences.";
+
+    const char* CONTINUITY_INSTRUCTIONS =
+        "You check a Second Life roleplay post for continuity before the player sends it. You get the character's dossier "
+        "(sheet, notes, posting style, setting sources), the recent scene, and the post.\n"
+        "\n"
+        "Look only for real problems:\n"
+        "- contradictions with the character's established facts (name, age, history, relationships, abilities, what they know)\n"
+        "- contradictions with the setting lore in the sources (places, factions, titles, technology, magic)\n"
+        "- contradictions with what has already happened in the scene (positions, injuries, objects, who said what)\n"
+        "- actions, speech or outcomes written for another player's character (godmoding)\n"
+        "\n"
+        "Don't comment on style, length or word choice, and don't rewrite the post.\n"
+        "\n"
+        "OUTPUT\n"
+        "If there are no problems, reply with exactly: No continuity problems found.\n"
+        "Otherwise list each problem as a line starting with \"- \": quote the words briefly, say what they contradict, "
+        "and suggest a fix in a few words. At most 6 lines, most serious first. Plain text, no headings.";
+
+    // Number the parts of a post split over several chat lines ("(1/3)"), when the setting asks for it.
+    void numberParts(std::vector<std::string>& lines)
+    {
+        if (lines.size() < 2 || !gSavedSettings.getBOOL("RPAssistNumberParts")) return;
+        for (size_t i = 0; i < lines.size(); ++i)
+        {
+            lines[i] += llformat(" (%d/%d)", (S32)i + 1, (S32)lines.size());
+        }
+    }
 
     const std::vector<std::pair<std::string, std::string>>& lengths()
     {
@@ -892,6 +924,16 @@ void FSRPAssist::onNearbyChat(const LLSD& chat)
         if (LLViewerObject* obj = gObjectList.findObject(from_id)) me = obj->permYouOwner();
     }
 
+    // the avatar behind the post: the speaker, or the wearer of a titler or other attachment
+    LLUUID agent = is_obj ? LLUUID::null : from_id;
+    if (is_obj)
+    {
+        if (LLViewerObject* obj = gObjectList.findObject(from_id))
+        {
+            if (LLVOAvatar* av = obj->getAvatar()) agent = av->getID();
+        }
+    }
+
     const F32 max_dist = gSavedSettings.getF32("RPAssistMaxDistance");
     if (!me && max_dist > 0.f)
     {
@@ -923,11 +965,11 @@ void FSRPAssist::onNearbyChat(const LLSD& chat)
     }
 
     const S32 before = mSeq;
-    addEntry(name, text, nowSecs(), me, is_obj);
+    addEntry(name, text, nowSecs(), me, is_obj, agent);
     if (mSeq != before && !mEntries.empty()) chatlogAppend(mEntries.back());
 }
 
-void FSRPAssist::addEntry(const std::string& speaker_in, const std::string& msg, F64 ts, bool me, bool obj)
+void FSRPAssist::addEntry(const std::string& speaker_in, const std::string& msg, F64 ts, bool me, bool obj, const LLUUID& agent)
 {
     if (trimmed(msg).empty()) return;
     std::string speaker = trimmed(speaker_in);
@@ -946,6 +988,7 @@ void FSRPAssist::addEntry(const std::string& speaker_in, const std::string& msg,
     e.speaker = speaker;
     e.me = me;
     e.obj = obj;
+    e.agent = me ? gAgentID : agent;
     e.ooc = std::any_of(mOocRes.begin(), mOocRes.end(), [&](const std::regex& r) { return std::regex_search(e.text, r); });
 
     mEntries.push_back(e);
@@ -1051,6 +1094,165 @@ std::string FSRPAssist::transcript(S32 since_seq) const
         if (!e->ooc && e->seq > since_seq) lines.push_back(formatEntry(*e));
     }
     return join(lines, "\n");
+}
+
+std::vector<FSRPAssist::RosterRow> FSRPAssist::roster() const
+{
+    const F64 now = nowSecs();
+    const F64 since = llmax(now - ACTIVE_SECS, mSceneStart - 1.0);
+    const std::string ME = "\x01me";
+    std::map<std::string, RosterRow> rows;
+    for (const Entry& e : mEntries)
+    {
+        if (e.ooc || e.ts < since) continue;
+        RosterRow& r = rows[e.me ? ME : e.speaker];
+        r.name = e.speaker;
+        r.me = e.me;
+        r.last_post = e.ts;
+        ++r.posts;
+        if (e.agent.notNull()) r.agent = e.agent;
+    }
+    // you, even before your first post of the scene
+    if (mRpActive && mProfile.isMap() && !rows.count(ME))
+    {
+        RosterRow& r = rows[ME];
+        r.me = true;
+    }
+    std::vector<RosterRow> out;
+    for (auto& kv : rows)
+    {
+        RosterRow r = kv.second;
+        if (r.me)
+        {
+            r.agent = gAgentID;
+            if (mProfile.isMap())
+            {
+                r.name = mProfile["character_name"].asString();
+                if (r.name.empty()) r.name = mProfile["label"].asString();
+            }
+            if (r.name.empty()) r.name = "You";
+        }
+        else
+        {
+            r.posted_since = mHasMyPost && mPostedSince.count(r.name) > 0;
+            if (r.agent.notNull())
+            {
+                if (LLVOAvatar* av = dynamic_cast<LLVOAvatar*>(gObjectList.findObject(r.agent))) r.typing = av->isTyping();
+            }
+        }
+        out.push_back(r);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const RosterRow& a, const RosterRow& b) { return a.last_post < b.last_post; });
+    if (out.size() > 1) out.front().next = true;
+    return out;
+}
+
+// static
+void FSRPAssist::lengthInfo(const std::string& text_in, S32& bytes, S32& parts, S32& limit)
+{
+    const std::string text = trimmed(text_in);
+    bytes = (S32)text.size();
+    parts = text.empty() ? 0 : 1;
+    limit = 1023;
+    if (text.empty()) return;
+
+    // RP channels: counted the way the titler will send them
+    if (gSavedSettings.getBOOL("RPAssistChatterEnabled") && gSavedSettings.getString("RPAssistPostVia") != "avatar"
+        && text.size() > 1 && text[0] == '/' && std::isdigit((unsigned char)text[1]))
+    {
+        size_t d = 1;
+        while (d < text.size() && std::isdigit((unsigned char)text[d])) ++d;
+        S32 channel = -1;
+        try { channel = std::stoi(text.substr(1, d - 1)); } catch (...) {}
+        const S32 emote_ch = gSavedSettings.getS32("RPAssistEmoteChannel");
+        const S32 scene_ch = gSavedSettings.getS32("RPAssistNarrateChannel");
+        const S32 npc_ch   = gSavedSettings.getS32("RPAssistNpcChannel");
+        if ((d == text.size() || text[d] == ' ') && channel > 0
+            && (channel == emote_ch || channel == scene_ch || channel == npc_ch))
+        {
+            std::string body = trimmed(text.substr(d));
+            if (channel == npc_ch)
+            {
+                const size_t colon = body.find(':');
+                if (colon != std::string::npos && colon > 0 && colon <= 40) body = trimmed(body.substr(colon + 1));
+            }
+            bytes = (S32)body.size();
+            if (body.empty())
+            {
+                parts = 0;
+                return;
+            }
+            const bool quoted = channel != scene_ch && (startsWith(body, "\"") || startsWith(body, "\xE2\x80\x9C"));
+            if (quoted)
+            {
+                limit = (S32)SAY_LIMIT;
+                parts = (S32)splitBytes(body, SAY_LIMIT).size();
+            }
+            else
+            {
+                limit = (S32)SAY_LIMIT - 14;
+                parts = (S32)splitBytes("/me " + body, SAY_LIMIT - 10).size();
+            }
+            return;
+        }
+    }
+
+    // ordinary chat: Firestorm splits it into 1023-byte lines at a space
+    S32 n = 0;
+    size_t pos = 0;
+    const size_t lim = 1023;
+    while (pos < text.size())
+    {
+        size_t len = llmin(lim, text.size() - pos);
+        if (pos + len < text.size())
+        {
+            const size_t sp = text.rfind(' ', pos + len);
+            if (sp != std::string::npos && sp > pos) len = sp - pos;
+        }
+        pos += len;
+        while (pos < text.size() && text[pos] == ' ') ++pos;
+        ++n;
+    }
+    parts = n;
+}
+
+// static
+void FSRPAssist::onChatBarKeystroke(LLUICtrl* source)
+{
+    if (!source) return;
+    std::string text;
+    if (LLChatEntry* entry = dynamic_cast<LLChatEntry*>(source)) text = entry->getText();
+    else if (LLLineEditor* line = dynamic_cast<LLLineEditor*>(source)) text = line->getText();
+    else return;
+
+    S32 bytes = 0, parts = 0, limit = 1023;
+    lengthInfo(text, bytes, parts, limit);
+    const bool rp = instanceExists() && instance().rpActive();
+    const bool show = gSavedSettings.getBOOL("RPAssistLengthCounter") && bytes > 0 && (rp || parts > 1 || bytes > 600);
+
+    LLTextBox* box = source->findChild<LLTextBox>("meltonian_len", false);
+    if (!show)
+    {
+        if (box) box->setVisible(false);
+        return;
+    }
+    if (!box)
+    {
+        const LLRect r = source->getLocalRect();
+        LLTextBox::Params p;
+        p.name("meltonian_len");
+        p.rect(LLRect(r.getWidth() - 132, 16, r.getWidth() - 6, 2));
+        p.follows.flags(FOLLOWS_RIGHT | FOLLOWS_BOTTOM);
+        p.font(LLFontGL::getFontSansSerifSmall());
+        p.mouse_opaque(false);
+        p.use_ellipses(false);
+        box = LLUICtrlFactory::create<LLTextBox>(p);
+        box->setHAlign(LLFontGL::RIGHT);
+        source->addChild(box);
+    }
+    box->setText(parts > 1 ? llformat("%d bytes, %d parts", bytes, parts) : llformat("%d / %d", bytes, limit));
+    box->setColor(parts > 1 ? LLColor4(1.f, 0.72f, 0.3f, 0.9f) : LLColor4(0.65f, 0.75f, 0.8f, 0.7f));
+    box->setVisible(true);
 }
 
 void FSRPAssist::setRegion(const std::string& region)
@@ -2083,6 +2285,7 @@ void FSRPAssist::sendInWorld(const std::string& text_in, const std::string& mode
     {
         lines = splitBytes(text, SAY_LIMIT);
     }
+    numberParts(lines);
 
     const bool via_titler = gSavedSettings.getString("RPAssistPostVia") != "avatar";
     if (via_titler) linkSay("RPAN|" + LLURI::escape(name));
@@ -2099,6 +2302,57 @@ void FSRPAssist::sendInWorld(const std::string& text_in, const std::string& mode
         }
     }
     setStatus(llformat("Sent %d line(s) as ", (S32)lines.size()) + (via_titler ? name : std::string("yourself")) + ".");
+}
+
+// ============================================================================ continuity check
+
+void FSRPAssist::checkContinuity(const std::string& post_in, result_cb_t cb)
+{
+    const std::string post = trimmed(post_in);
+    if (post.empty())
+    {
+        cb(false, "Nothing to check: write or pick a post first.");
+        return;
+    }
+    if (mCheckBusy)
+    {
+        cb(false, "Already checking a post.");
+        return;
+    }
+    if (!mProfile.isMap())
+    {
+        cb(false, "No character for this region, so there's nothing to check the post against.");
+        return;
+    }
+    LLSD profile = getProfile(mProfile["id"].asString());
+    if (!profile.isMap()) profile = mProfile;
+    std::string chr = profile["character_name"].asString();
+    if (chr.empty()) chr = profile["label"].asString();
+
+    LLSD system = dossierSystem(profile);
+    system[0]["text"] = CONTINUITY_INSTRUCTIONS;
+    const LLSD sheet = sheetFor(profile["id"].asString());
+    if (sheet.isMap() && sheet.size() > 0)
+    {
+        system[1]["text"] = system[1]["text"].asString() + "\n\nCHARACTER SHEET\n" + formatSheet(sheet);
+    }
+
+    const std::string scene = transcript();
+    const std::string msg = "Recent scene, oldest first. Lines marked (you) are " + chr + "'s earlier posts.\n\n"
+                          + (scene.empty() ? std::string("(no scene lines yet)") : scene)
+                          + "\n\nPost to check, written as " + chr + ":\n\n" + post;
+    LLSD messages = LLSD::emptyArray();
+    messages.append(LLSD().with("role", "user").with("content", msg));
+
+    mCheckBusy = true;
+    setStatus("Checking the post for continuity...");
+    callClaude(system, messages, 800, [this, cb](bool ok, const std::string& reply)
+    {
+        mCheckBusy = false;
+        mStatus.clear();
+        notify(CHANGED_STATUS);
+        cb(ok, ok ? trimmed(reply) : "Check failed: " + reply);
+    });
 }
 
 // ============================================================================ test mode
@@ -2591,6 +2845,7 @@ void FSRPAssist::speakAs(const std::string& name, const std::string& body_in, bo
         std::vector<std::string> pieces = splitBytes(first, SAY_LIMIT - 10);
         for (size_t i = 0; i < pieces.size(); ++i) lines.push_back(i == 0 ? pieces[i] : "/me ..." + pieces[i]);
     }
+    numberParts(lines);
     linkSay("RPAN|" + LLURI::escape(name));
     for (const std::string& line : lines)
     {
@@ -2639,6 +2894,22 @@ void FSRPAssist::onTick()
     }
 
     syncTitler(false);
+
+    // roster: who's typing, and how long since each post
+    if (mRpActive && LLFloaterReg::instanceVisible("fs_rpassist"))
+    {
+        std::set<LLUUID> typing;
+        for (const RosterRow& r : roster())
+        {
+            if (r.typing) typing.insert(r.agent);
+        }
+        if (typing != mTypingNow || now - mLastRosterTick > 15.0)
+        {
+            mTypingNow.swap(typing);
+            mLastRosterTick = now;
+            notify(CHANGED_ROSTER);
+        }
+    }
 
     // the real typing indicator while you're drafting
     if (gSavedSettings.getBOOL("RPAssistTypingIndicator"))

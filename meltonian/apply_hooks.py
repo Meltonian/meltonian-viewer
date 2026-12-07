@@ -473,4 +473,40 @@ edit("skins/default/xui/en/strings.xml",
 "Made by Meltonian with Claude, an AI model by Anthropic. AI can make mistakes, and the AI features are optional: see Help, About Meltonian.\n",
 "the AI features are optional")
 
+
+# 24. login page: "New from The Meltonian" (latest Substack, Medium and Etsy posts)
+edit("fspanellogin.cpp",
+'#include "fspanellogin.h"\n',
+'#include "fspanellogin.h"\n#include "fsmeltonianfeed.h" // <FS:Meltonian>\n',
+'#include "fsmeltonianfeed.h"')
+edit("fspanellogin.cpp",
+'            std::string url = "file:///" + page + LLURI::mapToQueryString(q);\n',
+'            q["feed"] = FSMeltonianFeed::stamp();\n'
+'            std::string url = "file:///" + FSMeltonianFeed::loginPage(page) + LLURI::mapToQueryString(q);\n',
+"FSMeltonianFeed::loginPage")
+edit("CMakeLists.txt",
+"    fsfloatermeltonianabout.cpp\n",
+"    fsfloatermeltonianabout.cpp\n    fsmeltonianfeed.cpp\n",
+"fsmeltonianfeed.cpp")
+edit("CMakeLists.txt",
+"    fsfloatermeltonianabout.h\n",
+"    fsfloatermeltonianabout.h\n    fsmeltonianfeed.h\n",
+"fsmeltonianfeed.h")
+
+# 25. chat bar length counter (size and how many lines a post will go out as)
+edit("fsnearbychathub.cpp",
+"void FSNearbyChat::handleChatBarKeystroke(LLUICtrl* source, S32 channel /* = 0 */)\n{\n",
+"void FSNearbyChat::handleChatBarKeystroke(LLUICtrl* source, S32 channel /* = 0 */)\n{\n"
+"    FSRPAssist::onChatBarKeystroke(source); // <FS:Meltonian> post length counter\n",
+"FSRPAssist::onChatBarKeystroke")
+
+# 26. settings for the above
+edit("app_settings/settings.xml",
+"    <key>MeltonianBridgeAutoStart</key>\n",
+setting("RPAssistLengthCounter", "Boolean", 1, "[Meltonian] Show a post length counter on the chat bar while RP is on, or for long posts.")
++ setting("RPAssistNumberParts", "Boolean", 0, "[Meltonian] Number the lines of a post split over several chat lines: (1/3), (2/3)...")
++ setting("MeltonianLoginFeed", "Boolean", 1, "[Meltonian] Show the latest Substack, Medium and Etsy posts on the login page.")
++ "    <key>MeltonianBridgeAutoStart</key>\n",
+"RPAssistLengthCounter")
+
 print("changed:", changed or "nothing")
