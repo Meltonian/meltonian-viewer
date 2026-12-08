@@ -39,6 +39,7 @@ public:
 
     bool postBuild() override;
     void reshape(S32 width, S32 height, bool called_from_parent = true) override;
+    void draw() override;
     bool handleToolTip(S32 x, S32 y, MASK mask) override;   // Meltonian tooltip timing
     void onOpen(const LLSD& key) override;
 
@@ -144,6 +145,8 @@ private:
     class LLScrollContainer* mContentScroll = nullptr;   // the whole window scrolls when short
     LLPanel*          mContentPanel = nullptr;
     void              fitContent();
+    void              keepOnScreen();
+    void              fitBuilderFields();
 
     std::string       mAppPid;                      // character shown on the Application tab
     std::string       mAppLoadedPid;                // whose notes/answer are in the editors

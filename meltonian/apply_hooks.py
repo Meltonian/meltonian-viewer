@@ -603,4 +603,17 @@ edit("skins/default/xui/en/strings.xml",
 "Meltonian additions: RP Assist (scene log, turn alerts, drafting, Character Builder, character applications, looks), outfit organizer, Roleplay menu, RP chat channels and titler, theme and login page, Claude bridge. AI is optional: Anthropic, OpenAI, Gemini, OpenRouter or a local model.\n",
 "character applications, looks")
 
+# 33. Help > About: where to get help with Meltonian Viewer (the Medium guide, GitHub issues)
+edit("skins/default/xui/en/floater_about.xml",
+'        height="30"\n        layout="topleft"\n        left="11"\n        name="support_intro"\n        top="16"\n        width="434"\n        wrap="true">\n'
+'For the latest information about Firestorm, visit \nhttps://www.firestormviewer.org\n'
+'      </text>\n      <text_editor\n        parse_urls="true"\n        follows="top|left"\n        font="SansSerif"\n        height="468"\n',
+'        height="78"\n        layout="topleft"\n        left="11"\n        name="support_intro"\n        top="16"\n        width="470"\n        wrap="true">\n'
+'Help with Meltonian Viewer (user guide, character applications, roadmap):\n'
+'https://medium.com/meltonian-viewer-second-life\n'
+'Report a problem: https://github.com/Meltonian/meltonian-viewer/issues\n'
+'Firestorm, which this viewer is based on: https://www.firestormviewer.org\n'
+'      </text>\n      <text_editor\n        parse_urls="true"\n        follows="top|left"\n        font="SansSerif"\n        height="420"\n',
+"Help with Meltonian Viewer")
+
 print("changed:", changed or "nothing")

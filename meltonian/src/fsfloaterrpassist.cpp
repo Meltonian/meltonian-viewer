@@ -171,11 +171,13 @@ FSFloaterRPAssist::~FSFloaterRPAssist()
 // (a short laptop screen), they keep that size and the window scrolls instead of squashing them.
 static const S32 RP_CONTENT_MIN_WIDTH  = 640;
 static const S32 RP_CONTENT_MIN_HEIGHT = 560;
+static const S32 BUILDER_FIELDS_HEIGHT = 836;   // builder_fields in floater_fs_rpassist.xml
 
 void FSFloaterRPAssist::reshape(S32 width, S32 height, bool called_from_parent)
 {
     LLFloater::reshape(width, height, called_from_parent);
     fitContent();
+    fitBuilderFields();
 }
 
 void FSFloaterRPAssist::fitContent()
@@ -193,6 +195,42 @@ void FSFloaterRPAssist::fitContent()
     }
 }
 
+// The Builder's field list always scrolls: it is kept taller than its box, however big the window.
+void FSFloaterRPAssist::fitBuilderFields()
+{
+    LLScrollContainer* box = findChild<LLScrollContainer>("builder_scroll");
+    LLPanel* fields = findChild<LLPanel>("builder_fields");
+    if (!box || !fields) return;
+    const S32 need = llmax(BUILDER_FIELDS_HEIGHT, box->getRect().getHeight() + 40);
+    if (fields->getRect().getHeight() != need) fields->reshape(fields->getRect().getWidth(), need);
+}
+
+// Keep the whole window on screen, above the bottom toolbar: a window running off the bottom
+// hides its lower fields and its own resize edge.
+void FSFloaterRPAssist::keepOnScreen()
+{
+    if (!gFloaterView || isMinimized() || getHost() || getParent() != gFloaterView) return;
+    const LLRect snap = gFloaterView->getSnapRect();
+    LLRect r = getRect();
+    if (r.getHeight() > snap.getHeight() && snap.getHeight() >= getMinHeight())
+    {
+        LLRect nr;
+        nr.setLeftTopAndSize(r.mLeft, r.mTop, r.getWidth(), snap.getHeight());
+        setShape(nr);
+        r = getRect();
+    }
+    S32 dy = 0;
+    if (r.mBottom < snap.mBottom) dy = snap.mBottom - r.mBottom;
+    if (r.mTop + dy > snap.mTop) dy = snap.mTop - r.mTop;
+    if (dy != 0) translate(0, dy);
+}
+
+void FSFloaterRPAssist::draw()
+{
+    keepOnScreen();
+    LLFloater::draw();
+}
+
 bool FSFloaterRPAssist::postBuild()
 {
     FSRPAssist& rp = FSRPAssist::instance();
@@ -200,6 +238,7 @@ bool FSFloaterRPAssist::postBuild()
     mContentScroll    = getChild<LLScrollContainer>("rp_scroll");
     mContentPanel     = getChild<LLPanel>("rp_content");
     fitContent();
+    fitBuilderFields();
 
     mCharacterCombo   = getChild<LLComboBox>("character_combo");
     mRegionText       = getChild<LLTextBox>("region_text");
@@ -459,6 +498,7 @@ bool FSFloaterRPAssist::postBuild()
     {
         if (getChild<LLTabContainer>("rp_tabs")->getCurrentPanel() == getChild<LLPanel>("looks_tab")) refreshLooks();
         if (appTabVisible()) refreshApplication();
+        fitBuilderFields();
     });
     getChild<LLCheckBoxCtrl>("looks_all")->setCommitCallback([this](LLUICtrl*, const LLSD&) { refreshLooks(); });
     getChild<LLButton>("look_organizer_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { LLFloaterReg::showInstance("fs_outfits"); });

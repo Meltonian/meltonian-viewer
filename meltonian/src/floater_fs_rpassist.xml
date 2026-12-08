@@ -41,7 +41,7 @@
       <tab_container name="rp_tabs" follows="all" layout="topleft" left="0" top="54" width="660" height="484" tab_position="top">
 
         <!-- ===================================================== Scene -->
-        <panel name="scene_tab" label="Scene" follows="all" layout="topleft">
+        <panel name="scene_tab" label="Scene" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <layout_stack name="scene_stack" orientation="vertical" follows="all" layout="topleft" left="0" top="0" width="656" height="458">
             <layout_panel name="roster_panel" auto_resize="false" user_resize="true" height="106" min_height="44">
               <scroll_list name="roster_list" follows="all" layout="topleft" left="4" top="2" width="648" height="100"
@@ -88,7 +88,7 @@
         </panel>
 
         <!-- ===================================================== Draft -->
-        <panel name="draft_tab" label="Draft" follows="all" layout="topleft">
+        <panel name="draft_tab" label="Draft" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <line_editor name="draft_notes" tool_tip="Optional AI: a few words on what your character should do or feel in this post, e.g. refuses, but is frightened. Leave blank to let the draft follow the scene." follows="left|right|top" layout="topleft" left="4" top="6" width="400" height="20"
             label="Notes for this post: what your character should do, mood, intent (optional)" />
           <combo_box name="draft_length" tool_tip="Optional AI: how long the drafts should be." follows="right|top" layout="topleft" left="410" top="6" width="80" height="20" />
@@ -122,7 +122,7 @@
         </panel>
 
         <!-- ===================================================== Highlights -->
-        <panel name="highlights_tab" label="Highlights" follows="all" layout="topleft">
+        <panel name="highlights_tab" label="Highlights" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <line_editor name="watch_input" tool_tip="Optional AI: names of people to follow, comma-separated. Each of their in-character posts is summarised below." follows="left|right|top" layout="topleft" left="4" top="6" width="566" height="20"
             label="Watch: names, comma-separated. Each of their in-character posts is summarised here." />
           <button name="watch_btn" tool_tip="Start summarising the posts of the people named." follows="right|top" layout="topleft" left="574" top="6" width="78" height="20" label="Watch" />
@@ -135,7 +135,7 @@
         </panel>
 
         <!-- ===================================================== Characters -->
-        <panel name="characters_tab" label="Characters" follows="all" layout="topleft">
+        <panel name="characters_tab" label="Characters" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <scroll_list name="profile_list" tool_tip="Your characters. Select one to edit its sheet below." follows="left|top|bottom" layout="topleft" left="4" top="6" width="170" height="388"
             draw_heading="false" multi_select="false">
             <column name="label" label="Character" dynamicwidth="true" />
@@ -183,7 +183,7 @@
         </panel>
 
         <!-- ===================================================== Looks -->
-        <panel name="looks_tab" label="Looks" follows="all" layout="topleft">
+        <panel name="looks_tab" label="Looks" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <text name="looks_for" follows="left|right|top" layout="topleft" left="6" top="8" width="500" height="16" font="SansSerifBold" use_ellipses="true" />
           <button name="look_organizer_btn" follows="right|top" layout="topleft" left="520" top="4" width="132" height="20" label="Outfit organizer..."
             tool_tip="All your outfits by sim, character and look, with search and renaming" />
@@ -215,7 +215,7 @@
         </panel>
 
         <!-- ===================================================== Builder -->
-        <panel name="builder_tab" label="Builder" follows="all" layout="topleft">
+        <panel name="builder_tab" label="Builder" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <combo_box name="builder_select" follows="left|top" layout="topleft" left="4" top="6" width="230" height="20"
             tool_tip="Open a character, or start a new one" />
           <button name="builder_new_btn" tool_tip="Start a new character in the Builder." follows="left|top" layout="topleft" left="238" top="6" width="56" height="20" label="New" />
@@ -290,7 +290,7 @@
         </panel>
 
         <!-- ===================================================== Application -->
-        <panel name="application_tab" label="Application" follows="all" layout="topleft">
+        <panel name="application_tab" label="Application" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <combo_box name="app_select" follows="left|top" layout="topleft" left="4" top="6" width="220" height="20"
             tool_tip="The character this application is for. Write the character on the Builder tab and save it first." />
           <text name="app_status_label" follows="left|top" layout="topleft" left="232" top="9" width="44" height="16">Status</text>
@@ -376,7 +376,7 @@
         </panel>
 
         <!-- ===================================================== Sources -->
-        <panel name="sources_tab" label="Sources" follows="all" layout="topleft">
+        <panel name="sources_tab" label="Sources" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <text name="sources_for_text" follows="left|right|top" layout="topleft" left="6" top="8" width="644" height="16" use_ellipses="true" />
           <scroll_list name="source_list" tool_tip="Lore sources: character pages, sim rules and setting notes that AI drafts and checks can draw on." follows="left|right|top" layout="topleft" left="4" top="26" width="648" height="120"
             draw_heading="true" multi_select="false">
@@ -404,7 +404,7 @@
         </panel>
 
         <!-- ===================================================== Settings -->
-        <panel name="settings_tab" label="Settings" follows="all" layout="topleft">
+        <panel name="settings_tab" label="Settings" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <scroll_container name="settings_scroll" follows="all" layout="topleft" left="0" top="0" width="656" height="458"
             reserve_scroll_corner="false" border="false">
             <panel name="settings_inner" follows="left|top|right" layout="topleft" left="0" top="0" width="640" height="624">
