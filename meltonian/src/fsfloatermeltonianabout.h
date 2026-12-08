@@ -19,4 +19,5 @@ class FSFloaterMeltonianAbout : public LLFloater
 public:
     explicit FSFloaterMeltonianAbout(const LLSD& key);
     bool postBuild() override;
+    bool handleToolTip(S32 x, S32 y, MASK mask) override;   // Meltonian tooltip timing
 };

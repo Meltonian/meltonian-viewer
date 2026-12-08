@@ -19,6 +19,8 @@ if errorlevel 2 (
   exit /b 1
 )
 call "%ROOT%venv\Scripts\activate.bat"
+REM Cygwin tools (patch, bash) after the Windows ones
+set "PATH=%PATH%;C:\cygwin64\bin"
 echo Applying Meltonian changes...
 copy /y "%ROOT%meltonian\src\*.cpp" "%SRC%\indra\newview\" >nul
 copy /y "%ROOT%meltonian\src\*.h" "%SRC%\indra\newview\" >nul

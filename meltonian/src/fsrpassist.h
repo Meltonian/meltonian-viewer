@@ -224,9 +224,14 @@ public:
 
     // ---- settings
     bool                      hasApiKey() const;
+    bool                      apiKeyIsEmpty() const { return apiKey().empty(); }
     void                      setApiKey(const std::string& key);
     void                      clearApiKey();
     void                      testApiKey(result_cb_t cb);
+    // AI service: "anthropic", "openai", "gemini", "openrouter" or "custom" (an OpenAI-compatible server)
+    static std::string        provider();
+    static std::string        providerLabel(const std::string& provider);
+    static std::string        modelSettingFor(const std::string& provider);
     std::string               dataDir() const;
     static std::vector<std::string> lengthNames();
 
@@ -265,6 +270,7 @@ private:
 
     // claude
     std::string apiKey() const;
+    void        callOtherAI(const LLSD& system, const LLSD& messages, S32 max_tokens, result_cb_t done);
     void        callClaude(const LLSD& system, const LLSD& messages, S32 max_tokens, result_cb_t done);
     LLSD        dossierSystem(const LLSD& profile) const;
     LLSD        npcSystem(const LLSD& profile) const;

@@ -12,6 +12,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include "fsmeltoniantips.h"
 #include "fsfloatermeltonianabout.h"
 
 #include "llbutton.h"
@@ -51,4 +52,9 @@ bool FSFloaterMeltonianAbout::postBuild()
         }
     }
     return true;
+}
+
+bool FSFloaterMeltonianAbout::handleToolTip(S32 x, S32 y, MASK mask)
+{
+    return FSMeltonianTips::handleToolTip(this, x, y, mask) || LLFloater::handleToolTip(x, y, mask);
 }

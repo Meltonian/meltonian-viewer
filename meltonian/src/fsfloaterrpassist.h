@@ -38,7 +38,12 @@ public:
     ~FSFloaterRPAssist() override;
 
     bool postBuild() override;
+    bool handleToolTip(S32 x, S32 y, MASK mask) override;   // Meltonian tooltip timing
     void onOpen(const LLSD& key) override;
+
+    // Roleplay menu: "Meltonian.RPAssistTab", "Meltonian.RPToggle", "Meltonian.RPCheck", "Meltonian.OpenURL"
+    static void registerMenuCallbacks();
+    void        showTab(const std::string& tab_name);
 
     enum EPick { PICK_IMPORT, PICK_SOURCE_FILE, PICK_EXPORT };
     void onFilesPicked(EPick what, const std::vector<std::string>& files);
