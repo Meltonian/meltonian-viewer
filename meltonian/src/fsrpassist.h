@@ -187,6 +187,13 @@ public:
     std::string               exportSheet(const std::string& pid) const;              // writes a .txt, returns its path
     void                      setDocUrl(const std::string& pid, const std::string& url);
 
+    // ---- character applications (see fsrpapplication.h). Stored on the profile as "app":
+    // status, template, no_approval, submitted_where, submitted_when, admin_notes,
+    // extra {key: answer}, images [{file, caption}], ai_fields {key: true}, versions [...]
+    LLSD                      applicationFor(const std::string& pid) const;          // empty map when none
+    void                      saveApplication(const std::string& pid, const LLSD& app);
+    std::string               characterImageDir(const std::string& pid) const;       // created on demand
+
     // ---- looks (outfits from My Outfits; see fsrplooks.h)
     // Wear one of the current character's looks (replace) or add-ons (add), and remember it.
     bool                      wearLook(const std::string& outfit_folder_id, bool add_only);

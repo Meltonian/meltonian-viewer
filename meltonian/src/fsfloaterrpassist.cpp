@@ -15,18 +15,21 @@
 #include "fsmeltoniantips.h"
 #include "fsfloaterrpassist.h"
 
+#include "fsrpapplication.h"
 #include "fsrpassist.h"
 #include "fsrplooks.h"
 #include "llbutton.h"
 #include "llcheckboxctrl.h"
 #include "llclipboard.h"
 #include "llcombobox.h"
+#include "lldir.h"
 #include "lldate.h"
 #include "llfilepicker.h"
 #include "llfloaterreg.h"
 #include "lllayoutstack.h"
 #include "lllineeditor.h"
 #include "llnotificationsutil.h"
+#include "llscrollcontainer.h"
 #include "llscrolllistctrl.h"
 #include "llscrolllistitem.h"
 #include "llspinctrl.h"
@@ -36,8 +39,11 @@
 #include "lltextbox.h"
 #include "lltexteditor.h"
 #include "llviewermenufile.h"
+#include "llviewerwindow.h"
+#include "llwindow.h"
 #include "llweb.h"
 
+#include <algorithm>
 #include <cctype>
 #include <ctime>
 #include <stdexcept>
@@ -47,8 +53,9 @@ namespace
     class RPAssistFilePicker : public LLFilePickerThread
     {
     public:
-        RPAssistFilePicker(LLHandle<LLFloater> handle, FSFloaterRPAssist::EPick what, bool multiple)
-            : LLFilePickerThread(LLFilePicker::FFLOAD_ALL, multiple), mHandle(handle), mWhat(what) {}
+        RPAssistFilePicker(LLHandle<LLFloater> handle, FSFloaterRPAssist::EPick what, bool multiple,
+                           LLFilePicker::ELoadFilter filter = LLFilePicker::FFLOAD_ALL)
+            : LLFilePickerThread(filter, multiple), mHandle(handle), mWhat(what) {}
         RPAssistFilePicker(LLHandle<LLFloater> handle, const std::string& proposed_name)
             : LLFilePickerThread(LLFilePicker::FFSAVE_ALL, proposed_name), mHandle(handle), mWhat(FSFloaterRPAssist::PICK_EXPORT) {}
 
@@ -65,6 +72,42 @@ namespace
         LLHandle<LLFloater>       mHandle;
         FSFloaterRPAssist::EPick  mWhat;
     };
+
+    void copyText(const std::string& text)
+    {
+        const LLWString w = utf8str_to_wstring(text);
+        LLClipboard::instance().copyToClipboard(w, 0, (S32)w.size());
+    }
+
+    // Open a file or folder with the system's own program (Explorer, Word, the image viewer).
+    void openWithSystem(const std::string& path)
+    {
+        if (gViewerWindow && gViewerWindow->getWindow()) gViewerWindow->getWindow()->openFile(path);
+    }
+
+    std::string localDate(F64 secs)
+    {
+        if (secs <= 0.0) return std::string();
+        time_t t = (time_t)secs;
+        struct tm tmv;
+#if LL_WINDOWS
+        localtime_s(&tmv, &t);
+#else
+        localtime_r(&t, &tmv);
+#endif
+        char buf[32];
+        strftime(buf, sizeof(buf), "%Y-%m-%d", &tmv);
+        return buf;
+    }
+
+    const FSRPApp::Field* findField(const FSRPApp::Template& t, const std::string& key)
+    {
+        for (const FSRPApp::Field& f : t.fields)
+        {
+            if (f.key == key) return &f;
+        }
+        return nullptr;
+    }
 
     // A colour per speaker (or plain text when colours are off in the window).
     LLColor4 speakerColor(const std::string& name)
@@ -124,9 +167,39 @@ FSFloaterRPAssist::~FSFloaterRPAssist()
     mLooksConnection.disconnect();
 }
 
+// The window's contents are laid out for 660 x 560. Larger, they stretch to fill it; smaller
+// (a short laptop screen), they keep that size and the window scrolls instead of squashing them.
+static const S32 RP_CONTENT_MIN_WIDTH  = 640;
+static const S32 RP_CONTENT_MIN_HEIGHT = 560;
+
+void FSFloaterRPAssist::reshape(S32 width, S32 height, bool called_from_parent)
+{
+    LLFloater::reshape(width, height, called_from_parent);
+    fitContent();
+}
+
+void FSFloaterRPAssist::fitContent()
+{
+    if (!mContentScroll || !mContentPanel) return;
+    const LLRect view = mContentScroll->getRect();
+    const S32 h = llmax(RP_CONTENT_MIN_HEIGHT, view.getHeight());
+    // leave room for the scrollbar when the contents are taller than the window
+    static LLUICachedControl<S32> scrollbar_size("UIScrollbarSize", 0);
+    const S32 scrollbar = h > view.getHeight() ? (S32)scrollbar_size + 2 : 0;
+    const S32 w = llmax(RP_CONTENT_MIN_WIDTH, view.getWidth() - scrollbar);
+    if (mContentPanel->getRect().getWidth() != w || mContentPanel->getRect().getHeight() != h)
+    {
+        mContentPanel->reshape(w, h);       // the scroll container places it and sizes its scrollbar
+    }
+}
+
 bool FSFloaterRPAssist::postBuild()
 {
     FSRPAssist& rp = FSRPAssist::instance();
+
+    mContentScroll    = getChild<LLScrollContainer>("rp_scroll");
+    mContentPanel     = getChild<LLPanel>("rp_content");
+    fitContent();
 
     mCharacterCombo   = getChild<LLComboBox>("character_combo");
     mRegionText       = getChild<LLTextBox>("region_text");
@@ -264,6 +337,7 @@ bool FSFloaterRPAssist::postBuild()
     {
         mBuilderPid.clear();
         mBuilderUndo = LLSD();
+        mPendingAIFields.clear();
         loadSheet(LLSD::emptyMap());
         getChild<LLComboBox>("builder_select")->selectByValue(LLSD(""));
         setLocalStatus("New character: write as much or as little as you like, then Develop with Claude.");
@@ -282,10 +356,109 @@ bool FSFloaterRPAssist::postBuild()
         if (!url.empty()) LLWeb::loadURLExternal(url);
     });
 
+    // character application
+    getChild<LLComboBox>("app_select")->setCommitCallback([this](LLUICtrl* ctrl, const LLSD&)
+    {
+        mAppPid = ctrl->getValue().asString();
+        mAppFieldKey.clear();
+        refreshApplication();
+    });
+    getChild<LLComboBox>("app_status")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppStatus(); });
+    getChild<LLCheckBoxCtrl>("app_no_approval")->setCommitCallback([this](LLUICtrl* ctrl, const LLSD&)
+    {
+        if (mAppPid.empty()) return;
+        LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+        app["no_approval"] = ctrl->getValue().asBoolean();
+        FSRPAssist::instance().saveApplication(mAppPid, app);
+        refreshApplication();
+    });
+    getChild<LLComboBox>("app_template")->setCommitCallback([this](LLUICtrl* ctrl, const LLSD&)
+    {
+        if (mAppPid.empty()) return;
+        LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+        app["template"] = ctrl->getValue().asString();
+        FSRPAssist::instance().saveApplication(mAppPid, app);
+        mAppFieldKey.clear();
+        refreshApplication();
+        loadAppField();
+    });
+    getChild<LLButton>("app_templates_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { openWithSystem(FSRPApp::templatesDir()); });
+    getChild<LLButton>("app_rules_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { openUrlFromTemplate(true); });
+    getChild<LLButton>("app_apply_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { openUrlFromTemplate(false); });
+    getChild<LLScrollListCtrl>("app_checklist")->setCommitCallback([this](LLUICtrl* ctrl, const LLSD&)
+    {
+        LLScrollListItem* item = static_cast<LLScrollListCtrl*>(ctrl)->getFirstSelected();
+        mAppFieldKey = item ? item->getValue().asString() : std::string();
+        loadAppField();
+    });
+    getChild<LLScrollListCtrl>("app_images")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        const S32 i = selectedImage();
+        const LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+        getChild<LLLineEditor>("app_img_caption")->setText(i >= 0 ? app["images"][i]["caption"].asString() : std::string());
+    });
+    getChild<LLScrollListCtrl>("app_images")->setDoubleClickCallback([this]()
+    {
+        const S32 i = selectedImage();
+        if (i < 0) return;
+        const LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+        openWithSystem(gDirUtilp->add(FSRPAssist::instance().characterImageDir(mAppPid), app["images"][i]["file"].asString()));
+    });
+    getChild<LLButton>("app_img_add")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        if (mAppPid.empty())
+        {
+            setLocalStatus("Pick a character first.");
+            return;
+        }
+        (new RPAssistFilePicker(getHandle(), PICK_APP_IMAGES, true, LLFilePicker::FFLOAD_IMAGE))->getFile();
+    });
+    getChild<LLButton>("app_img_up")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppImageUp(); });
+    getChild<LLButton>("app_img_remove")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppImageRemove(); });
+    getChild<LLButton>("app_img_view")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        const S32 i = selectedImage();
+        if (i < 0)
+        {
+            setLocalStatus("Select a picture first.");
+            return;
+        }
+        const LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+        openWithSystem(gDirUtilp->add(FSRPAssist::instance().characterImageDir(mAppPid), app["images"][i]["file"].asString()));
+    });
+    getChild<LLLineEditor>("app_img_caption")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppCaption(); });
+    getChild<LLLineEditor>("app_img_caption")->setCommitOnFocusLost(false);
+    getChild<LLButton>("app_field_save")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppFieldSave(); });
+    getChild<LLButton>("app_field_copy")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        copyText(getChild<LLTextEditor>("app_field_text")->getText());
+        setLocalStatus("Answer copied.");
+    });
+    getChild<LLButton>("app_text_copy")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+    {
+        if (mAppPid.empty()) return;
+        FSRPAssist& rp = FSRPAssist::instance();
+        const LLSD app = rp.applicationFor(mAppPid);
+        copyText(FSRPApp::plainText(FSRPApp::loadTemplate(app["template"].asString()), rp.sheetFor(mAppPid), app));
+        setLocalStatus("Whole application copied as text.");
+    });
+    getChild<LLButton>("app_discord_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppDiscord(); });
+    getChild<LLButton>("app_docx_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppDocx(); });
+    getChild<LLButton>("app_submit_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppSubmit(); });
+    getChild<LLButton>("app_notes_save")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppNotesSave(); });
+    getChild<LLButton>("app_activate_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAppActivate(); });
+    getChild<LLButton>("app_open_folder")->setCommitCallback([](LLUICtrl*, const LLSD&)
+    {
+        const std::string dir = gDirUtilp->add(FSRPAssist::instance().dataDir(), "characters");
+        LLFile::mkdir(dir);
+        openWithSystem(dir);
+    });
+
     // looks
     getChild<LLTabContainer>("rp_tabs")->setCommitCallback([this](LLUICtrl*, const LLSD&)
     {
         if (getChild<LLTabContainer>("rp_tabs")->getCurrentPanel() == getChild<LLPanel>("looks_tab")) refreshLooks();
+        if (appTabVisible()) refreshApplication();
     });
     getChild<LLCheckBoxCtrl>("looks_all")->setCommitCallback([this](LLUICtrl*, const LLSD&) { refreshLooks(); });
     getChild<LLButton>("look_organizer_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { LLFloaterReg::showInstance("fs_outfits"); });
@@ -403,6 +576,7 @@ void FSFloaterRPAssist::onEngineChanged(U32 what)
         refreshProfiles();
         refreshSources();
         refreshBuilderLists();
+        if (appTabVisible()) refreshApplication();
     }
     if (what & FSRPAssist::CHANGED_STATUS)
     {
@@ -424,6 +598,7 @@ void FSFloaterRPAssist::refreshAll()
     refreshSources();
     refreshSettings();
     refreshBuilderLists();
+    refreshApplication();
     refreshStatus();
 }
 
@@ -982,6 +1157,11 @@ void FSFloaterRPAssist::onFilesPicked(EPick what, const std::vector<std::string>
         }
         return;
     }
+    if (what == PICK_APP_IMAGES)
+    {
+        onAppAddImages(files);
+        return;
+    }
     if (what == PICK_IMPORT)
     {
         std::string report;
@@ -1189,6 +1369,7 @@ void FSFloaterRPAssist::onBuilderSelect()
 {
     mBuilderPid = getChild<LLComboBox>("builder_select")->getValue().asString();
     mBuilderUndo = LLSD();
+    mPendingAIFields.clear();
     loadSheet(mBuilderPid.empty() ? LLSD::emptyMap() : FSRPAssist::instance().sheetFor(mBuilderPid));
     // a character's own sources are the natural lore for it
     LLSD p = FSRPAssist::instance().getProfile(mBuilderPid);
@@ -1213,6 +1394,16 @@ void FSFloaterRPAssist::onBuilderDevelop()
         if (!floater) return;
         if (ok)
         {
+            // remember which fields Claude wrote: some sims don't accept AI-written applications
+            for (const auto& f : FSRPAssist::sheetFields())
+            {
+                const std::string now = result[f.first].asString();
+                if (!now.empty() && now != floater->mBuilderUndo[f.first].asString()
+                    && std::find(floater->mPendingAIFields.begin(), floater->mPendingAIFields.end(), f.first) == floater->mPendingAIFields.end())
+                {
+                    floater->mPendingAIFields.push_back(f.first);
+                }
+            }
             floater->loadSheet(result);
             floater->getChild<LLLineEditor>("builder_ask")->clear();
             floater->setLocalStatus(message.empty() ? std::string("Updated. Undo puts back the previous version.") : message);
@@ -1232,6 +1423,7 @@ void FSFloaterRPAssist::onBuilderUndo()
     if (!mBuilderUndo.isMap()) return;
     loadSheet(mBuilderUndo);
     mBuilderUndo = LLSD();
+    mPendingAIFields.clear();
     refreshBuilderLists();
     setLocalStatus("Put back the previous version.");
 }
@@ -1240,10 +1432,36 @@ void FSFloaterRPAssist::onBuilderSave(bool use_in_rp)
 {
     try
     {
+        // a character waiting on the sim admins stays a draft until its application is approved
+        bool held = false;
+        if (use_in_rp && !mBuilderPid.empty())
+        {
+            const LLSD app = FSRPAssist::instance().applicationFor(mBuilderPid);
+            held = app.has("status") && !FSRPApp::statusAllowsPlay(app);
+            if (held) use_in_rp = false;
+        }
         LLSD p = FSRPAssist::instance().saveSheet(mBuilderPid, sheetFromFields(), use_in_rp);
         mBuilderPid = p["id"].asString();
+        markAIFields(mBuilderPid);
+        if (use_in_rp)
+        {
+            LLSD app = FSRPAssist::instance().applicationFor(mBuilderPid);
+            if (app["status"].asString() == "Approved")
+            {
+                app["status"] = "Active";
+                app["activated_when"] = LLDate::now().secondsSinceEpoch();
+                FSRPAssist::instance().saveApplication(mBuilderPid, app);
+            }
+        }
         refreshBuilderLists();
         refreshProfiles();
+        if (held)
+        {
+            const LLSD app = FSRPAssist::instance().applicationFor(mBuilderPid);
+            setLocalStatus("Saved. " + p["character_name"].asString() + "'s application is " + app["status"].asString()
+                           + ": activate it on the Application tab once the sim admins approve it.");
+            return;
+        }
         if (!use_in_rp)
         {
             setLocalStatus("Draft saved. It isn't used in any sim until you click Use in RP.");
@@ -1265,7 +1483,9 @@ void FSFloaterRPAssist::onBuilderExport()
 {
     try
     {
-        FSRPAssist::instance().saveSheet(mBuilderPid, sheetFromFields(), false);
+        LLSD p = FSRPAssist::instance().saveSheet(mBuilderPid, sheetFromFields(), false);
+        mBuilderPid = p["id"].asString();
+        markAIFields(mBuilderPid);
         setLocalStatus("Saved to " + FSRPAssist::instance().exportSheet(mBuilderPid));
     }
     catch (const std::exception& e)
@@ -1280,6 +1500,532 @@ void FSFloaterRPAssist::onBuilderGoogleDocs()
     LLClipboard::instance().copyToClipboard(w, 0, (S32)w.size());
     LLWeb::loadURLExternal("https://docs.new");
     setLocalStatus("Copied. Paste it into the new Google Doc (Ctrl+V). Or ask Claude to save it to your Google Drive.");
+}
+
+void FSFloaterRPAssist::markAIFields(const std::string& pid)
+{
+    if (pid.empty() || mPendingAIFields.empty()) return;
+    LLSD app = FSRPAssist::instance().applicationFor(pid);
+    for (const std::string& k : mPendingAIFields) app["ai_fields"][k] = true;
+    mPendingAIFields.clear();
+    FSRPAssist::instance().saveApplication(pid, app);
+}
+
+// ---------------------------------------------------------------------------- character application
+
+bool FSFloaterRPAssist::appTabVisible()
+{
+    return getChild<LLTabContainer>("rp_tabs")->getCurrentPanel() == getChild<LLPanel>("application_tab");
+}
+
+S32 FSFloaterRPAssist::selectedImage() const
+{
+    LLScrollListItem* item = getChild<LLScrollListCtrl>("app_images")->getFirstSelected();
+    return item ? item->getValue().asInteger() : -1;
+}
+
+void FSFloaterRPAssist::refreshApplication()
+{
+    FSRPAssist& rp = FSRPAssist::instance();
+
+    // characters
+    LLComboBox* sel = getChild<LLComboBox>("app_select");
+    sel->removeall();
+    std::vector<std::string> ids;
+    for (const LLSD& p : rp.listProfiles())
+    {
+        const std::string id = p["id"].asString();
+        sel->add(p["label"].asString(), LLSD(id));
+        ids.push_back(id);
+    }
+    auto has = [&ids](const std::string& id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+    if (!has(mAppPid)) mAppPid = has(mBuilderPid) ? mBuilderPid : (ids.empty() ? std::string() : ids.front());
+    if (ids.empty()) sel->add("No characters yet", LLSD(""));
+    sel->selectByValue(LLSD(mAppPid));
+
+    const bool any = !mAppPid.empty();
+    const LLSD app = any ? rp.applicationFor(mAppPid) : LLSD::emptyMap();
+    const LLSD sheet = any ? rp.sheetFor(mAppPid) : LLSD::emptyMap();
+    const std::string status = app["status"].asString().empty() ? std::string("Draft") : app["status"].asString();
+
+    LLComboBox* st = getChild<LLComboBox>("app_status");
+    st->removeall();
+    for (const std::string& s : FSRPApp::statuses()) st->add(s, LLSD(s));
+    st->selectByValue(LLSD(status));
+    getChild<LLCheckBoxCtrl>("app_no_approval")->set(app["no_approval"].asBoolean());
+
+    // template
+    const FSRPApp::Template t = FSRPApp::loadTemplate(app["template"].asString());
+    LLComboBox* tc = getChild<LLComboBox>("app_template");
+    tc->removeall();
+    for (const std::string& name : FSRPApp::listTemplates()) tc->add(name, LLSD(name));
+    tc->selectByValue(LLSD(t.file.empty() ? std::string("Generic") : t.file));
+    getChild<LLButton>("app_rules_btn")->setEnabled(!t.rules_url.empty());
+    getChild<LLButton>("app_apply_btn")->setEnabled(!t.apply_url.empty());
+
+    // checklist
+    LLScrollListCtrl* list = getChild<LLScrollListCtrl>("app_checklist");
+    list->deleteAllItems();
+    S32 problems = 0;
+    S32 ai_count = 0;
+    const LLColor4 bad(0.75f, 0.15f, 0.05f, 1.f);
+    if (any)
+    {
+        for (const FSRPApp::Check& ck : FSRPApp::checklist(t, sheet, app, problems))
+        {
+            LLSD row;
+            row["value"] = ck.key;
+            row["columns"][0]["column"] = "label";
+            row["columns"][0]["value"] = ck.label;
+            row["columns"][1]["column"] = "state";
+            row["columns"][1]["value"] = ck.state;
+            if (ck.ai) ++ai_count;
+            if (LLScrollListItem* item = list->addElement(row))
+            {
+                if (!ck.ok)
+                {
+                    if (LLScrollListCell* cell = item->getColumn(1)) cell->setColor(bad);
+                }
+            }
+        }
+        if (!mAppFieldKey.empty()) list->selectByValue(LLSD(mAppFieldKey));
+    }
+
+    // pictures
+    LLScrollListCtrl* imgs = getChild<LLScrollListCtrl>("app_images");
+    const S32 keep_img = selectedImage();
+    imgs->deleteAllItems();
+    S32 n = 0;
+    if (app["images"].isArray())
+    {
+        for (const LLSD& img : llsd::inArray(app["images"]))
+        {
+            LLSD row;
+            row["value"] = n;
+            row["columns"][0]["column"] = "num";
+            row["columns"][0]["value"] = llformat("%d", n + 1);
+            row["columns"][1]["column"] = "caption";
+            const std::string cap = img["caption"].asString();
+            row["columns"][1]["value"] = (n == 0 ? std::string("Portrait: ") : std::string()) + (cap.empty() ? img["file"].asString() : cap);
+            imgs->addElement(row);
+            ++n;
+        }
+    }
+    if (keep_img >= 0 && keep_img < n) imgs->selectByValue(LLSD(keep_img));
+
+    // submission
+    std::string info = "Not submitted yet";
+    if (app["submitted_when"].asReal() > 0.0)
+    {
+        info = "Sent " + localDate(app["submitted_when"].asReal());
+        if (app["versions"].isArray()) info += llformat(" (version %d)", (S32)app["versions"].size());
+    }
+    getChild<LLTextBox>("app_submitted_info")->setText(info);
+
+    LLComboBox* vc = getChild<LLComboBox>("app_versions");
+    const S32 keep_ver = vc->getValue().isDefined() ? vc->getValue().asInteger() : -1;
+    vc->removeall();
+    vc->add("Current text", LLSD(-1));
+    S32 nv = 0;
+    if (app["versions"].isArray())
+    {
+        for (const LLSD& v : llsd::inArray(app["versions"]))
+        {
+            vc->add(llformat("Version %d", nv + 1) + " (" + localDate(v["time"].asReal()) + ")", LLSD(nv));
+            ++nv;
+        }
+    }
+    vc->selectByValue(LLSD(keep_ver < nv ? keep_ver : -1));
+
+    // the editable boxes are only reloaded for a different character, so typing isn't lost
+    if (mAppLoadedPid != mAppPid)
+    {
+        mAppLoadedPid = mAppPid;
+        getChild<LLLineEditor>("app_where")->setText(app["submitted_where"].asString());
+        getChild<LLTextEditor>("app_admin_notes")->setText(app["admin_notes"].asString());
+        getChild<LLLineEditor>("app_img_caption")->clear();
+        loadAppField();
+    }
+
+    // summary and buttons
+    std::string summary;
+    if (!any) summary = "Write a character on the Builder tab and save it, then come back here.";
+    else
+    {
+        summary = problems == 0 ? std::string("Ready to send.") : llformat("%d item%s to fix before sending.", problems, problems == 1 ? "" : "s");
+        if (ai_count > 0) summary += llformat(" %d AI-drafted.", ai_count);
+        summary += " Status: " + status + (app["no_approval"].asBoolean() ? std::string(" (no approval needed)") : std::string());
+    }
+    getChild<LLTextBox>("app_summary")->setText(summary);
+    for (const char* name : { "app_status", "app_no_approval", "app_template", "app_checklist", "app_images", "app_img_add",
+                              "app_img_up", "app_img_view", "app_img_remove", "app_img_caption", "app_field_text", "app_field_save",
+                              "app_field_copy", "app_text_copy", "app_discord_btn", "app_docx_btn", "app_where", "app_submit_btn",
+                              "app_admin_notes", "app_notes_save", "app_versions" })
+    {
+        getChild<LLUICtrl>(name)->setEnabled(any);
+    }
+    if (mAppFieldKey.empty() || mAppFieldKey == "_images")
+    {
+        getChild<LLUICtrl>("app_field_text")->setEnabled(false);
+        getChild<LLUICtrl>("app_field_save")->setEnabled(false);
+    }
+    getChild<LLButton>("app_activate_btn")->setEnabled(any && FSRPApp::statusAllowsPlay(app));
+    getChild<LLButton>("app_activate_btn")->setLabel(status == "Active" ? std::string("Update in play") : std::string("Activate"));
+
+    mDiscordParts.clear();
+    mDiscordNext = 0;
+    getChild<LLButton>("app_discord_btn")->setLabel(std::string("Copy for Discord"));
+}
+
+void FSFloaterRPAssist::loadAppField()
+{
+    LLTextBox* title = getChild<LLTextBox>("app_field_title");
+    LLTextEditor* text = getChild<LLTextEditor>("app_field_text");
+    LLTextBox* hint = getChild<LLTextBox>("app_hint");
+    if (mAppPid.empty() || mAppFieldKey.empty() || mAppFieldKey == "_images")
+    {
+        title->setText(mAppFieldKey == "_images" ? std::string("Pictures") : std::string("Pick a question above"));
+        text->clear();
+        text->setEnabled(false);
+        getChild<LLButton>("app_field_save")->setEnabled(false);
+        hint->setText(mAppFieldKey == "_images"
+            ? std::string("Add your pictures on the right: SL snapshots, enhanced versions, scenes. The first one is the portrait.")
+            : std::string("Pick a question to see its hint and word limits."));
+        return;
+    }
+    FSRPAssist& rp = FSRPAssist::instance();
+    const LLSD app = rp.applicationFor(mAppPid);
+    const FSRPApp::Template t = FSRPApp::loadTemplate(app["template"].asString());
+    const FSRPApp::Field* f = findField(t, mAppFieldKey);
+    if (!f)
+    {
+        mAppFieldKey.clear();
+        loadAppField();
+        return;
+    }
+    title->setText(f->label + (f->required ? std::string(" (required)") : std::string()));
+    text->setEnabled(true);
+    getChild<LLButton>("app_field_save")->setEnabled(true);
+    text->setText(FSRPApp::answerFor(*f, rp.sheetFor(mAppPid), app));
+
+    std::string h = f->hint;
+    std::string limits;
+    if (f->min_words > 0 && f->max_words > 0) limits = llformat("%d to %d words.", f->min_words, f->max_words);
+    else if (f->min_words > 0) limits = llformat("At least %d words.", f->min_words);
+    else if (f->max_words > 0) limits = llformat("At most %d words.", f->max_words);
+    if (!limits.empty()) h += (h.empty() ? "" : "\n") + limits;
+    h += (h.empty() ? "" : "\n") + std::string(f->on_sheet ? "From the Builder; saving here updates the character." : "An answer for this sim's form only.");
+    if (app["ai_fields"].has(f->key)) h += "\nDrafted by the AI. Many sims want applications in your own words: check the rules, and rewrite it if they ask.";
+    hint->setText(h);
+}
+
+void FSFloaterRPAssist::onAppFieldSave()
+{
+    if (mAppPid.empty() || mAppFieldKey.empty() || mAppFieldKey == "_images") return;
+    FSRPAssist& rp = FSRPAssist::instance();
+    try
+    {
+        LLSD app = rp.applicationFor(mAppPid);
+        const FSRPApp::Template t = FSRPApp::loadTemplate(app["template"].asString());
+        const FSRPApp::Field* f = findField(t, mAppFieldKey);
+        if (!f) return;
+        const std::string value = getChild<LLTextEditor>("app_field_text")->getText();
+        if (f->on_sheet)
+        {
+            LLSD sheet = rp.sheetFor(mAppPid);
+            sheet[f->key] = value;
+            const LLSD p = rp.getProfile(mAppPid);
+            rp.saveSheet(mAppPid, sheet, p.isMap() && !p["draft"].asBoolean());   // an active character stays active
+            if (mBuilderPid == mAppPid)
+            {
+                if (LLUICtrl* ctrl = findChild<LLUICtrl>("b_" + f->key)) ctrl->setValue(LLSD(value));
+            }
+            app = rp.applicationFor(mAppPid);
+        }
+        else
+        {
+            app["extra"][f->key] = value;
+        }
+        if (app["ai_fields"].has(f->key)) app["ai_fields"].erase(f->key);   // the player has been over it
+        rp.saveApplication(mAppPid, app);
+        refreshApplication();
+        setLocalStatus("Saved: " + f->label + ".");
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onAppStatus()
+{
+    if (mAppPid.empty()) return;
+    const std::string s = getChild<LLComboBox>("app_status")->getValue().asString();
+    if (s == "Active")
+    {
+        onAppActivate();
+        return;
+    }
+    LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+    if (app["status"].asString() == s) return;
+    app["status"] = s;
+    LLSD h;
+    h["time"] = LLDate::now().secondsSinceEpoch();
+    h["status"] = s;
+    app["history"].append(h);
+    FSRPAssist::instance().saveApplication(mAppPid, app);
+    refreshApplication();
+    const std::string name = FSRPAssist::instance().sheetFor(mAppPid)["name"].asString();
+    if (s == "Approved") setLocalStatus("Approved. Click Activate to put " + name + " into play.");
+    else if (s == "Changes requested") setLocalStatus("Note what the admins asked for in Admin notes, fix the answers, then send it again.");
+    else setLocalStatus("Status: " + s + ".");
+}
+
+void FSFloaterRPAssist::onAppActivate()
+{
+    if (mAppPid.empty()) return;
+    FSRPAssist& rp = FSRPAssist::instance();
+    try
+    {
+        LLSD app = rp.applicationFor(mAppPid);
+        if (!FSRPApp::statusAllowsPlay(app))
+        {
+            refreshApplication();
+            setLocalStatus("Not approved yet. Set the status to Approved when the sim admins approve it, or tick 'This sim needs no approval'.");
+            return;
+        }
+        const LLSD p = rp.saveSheet(mAppPid, rp.sheetFor(mAppPid), true);
+        app = rp.applicationFor(mAppPid);
+        app["status"] = "Active";
+        app["activated_when"] = LLDate::now().secondsSinceEpoch();
+        rp.saveApplication(mAppPid, app);
+        refreshApplication();
+        const bool here = rp.currentProfile()["id"].asString() == mAppPid;
+        setLocalStatus(p["character_name"].asString() + (here ? " is active here." : " is active. Add regions on the Builder tab, or pick it at the top to play it here."));
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onAppAddImages(const std::vector<std::string>& files)
+{
+    if (mAppPid.empty()) return;
+    FSRPAssist& rp = FSRPAssist::instance();
+    try
+    {
+        const std::string dir = rp.characterImageDir(mAppPid);
+        LLSD app = rp.applicationFor(mAppPid);
+        if (!app["images"].isArray()) app["images"] = LLSD::emptyArray();
+        S32 added = 0, skipped = 0;
+        for (const std::string& src : files)
+        {
+            if (!FSRPApp::isSupportedImage(src))
+            {
+                ++skipped;
+                continue;
+            }
+            const std::string base = FSRPApp::safeFileName(gDirUtilp->getBaseFileName(src, true));
+            const std::string ext = gDirUtilp->getExtension(src);
+            std::string name = base + "." + ext;
+            for (S32 k = 2; LLFile::isfile(gDirUtilp->add(dir, name)); ++k) name = base + llformat("-%d.", k) + ext;
+            if (!LLFile::copy(src, gDirUtilp->add(dir, name)))
+            {
+                ++skipped;
+                continue;
+            }
+            LLSD img;
+            img["file"] = name;
+            img["caption"] = "";
+            app["images"].append(img);
+            ++added;
+        }
+        rp.saveApplication(mAppPid, app);
+        refreshApplication();
+        std::string msg = llformat("Added %d picture%s.", added, added == 1 ? "" : "s");
+        if (skipped) msg += llformat(" Skipped %d: only PNG and JPEG go into the Word file, so save others as one of those.", skipped);
+        if (added) msg += " Select one to give it a caption.";
+        setLocalStatus(msg);
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onAppImageUp()
+{
+    const S32 i = selectedImage();
+    if (mAppPid.empty() || i <= 0) return;
+    LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+    LLSD imgs = LLSD::emptyArray();
+    for (S32 k = 0; k < (S32)app["images"].size(); ++k)
+    {
+        if (k == i - 1) imgs.append(app["images"][i]);
+        else if (k == i) imgs.append(app["images"][i - 1]);
+        else imgs.append(app["images"][k]);
+    }
+    app["images"] = imgs;
+    FSRPAssist::instance().saveApplication(mAppPid, app);
+    refreshApplication();
+    getChild<LLScrollListCtrl>("app_images")->selectByValue(LLSD(i - 1));
+}
+
+void FSFloaterRPAssist::onAppImageRemove()
+{
+    const S32 i = selectedImage();
+    if (mAppPid.empty() || i < 0) return;
+    LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+    LLSD imgs = LLSD::emptyArray();
+    for (S32 k = 0; k < (S32)app["images"].size(); ++k)
+    {
+        if (k != i) imgs.append(app["images"][k]);
+    }
+    app["images"] = imgs;
+    FSRPAssist::instance().saveApplication(mAppPid, app);
+    getChild<LLScrollListCtrl>("app_images")->deselectAllItems();
+    getChild<LLLineEditor>("app_img_caption")->clear();
+    refreshApplication();
+    setLocalStatus("Picture taken out of the application. The file stays in the character's folder.");
+}
+
+void FSFloaterRPAssist::onAppCaption()
+{
+    const S32 i = selectedImage();
+    if (mAppPid.empty() || i < 0)
+    {
+        setLocalStatus("Select a picture first, then type its caption.");
+        return;
+    }
+    LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+    if (i >= (S32)app["images"].size()) return;
+    app["images"][i]["caption"] = getChild<LLLineEditor>("app_img_caption")->getText();
+    FSRPAssist::instance().saveApplication(mAppPid, app);
+    refreshApplication();
+    setLocalStatus("Caption set.");
+}
+
+void FSFloaterRPAssist::onAppSubmit()
+{
+    if (mAppPid.empty()) return;
+    FSRPAssist& rp = FSRPAssist::instance();
+    LLSD app = rp.applicationFor(mAppPid);
+    const FSRPApp::Template t = FSRPApp::loadTemplate(app["template"].asString());
+    S32 problems = 0;
+    FSRPApp::checklist(t, rp.sheetFor(mAppPid), app, problems);
+
+    const F64 now = LLDate::now().secondsSinceEpoch();
+    const std::string where = getChild<LLLineEditor>("app_where")->getText();
+    app["status"] = "Submitted";
+    app["submitted_where"] = where;
+    app["submitted_when"] = now;
+    LLSD v;
+    v["time"] = now;
+    v["where"] = where;
+    v["template"] = t.file;
+    v["sheet"] = rp.sheetFor(mAppPid);
+    v["extra"] = app["extra"].isMap() ? app["extra"] : LLSD::emptyMap();
+    if (!app["versions"].isArray()) app["versions"] = LLSD::emptyArray();
+    app["versions"].append(v);
+    while (app["versions"].size() > 20) app["versions"].erase(0);      // keep the last 20
+    LLSD h;
+    h["time"] = now;
+    h["status"] = "Submitted";
+    app["history"].append(h);
+    rp.saveApplication(mAppPid, app);
+    refreshApplication();
+    std::string msg = "Marked submitted" + (where.empty() ? std::string() : " to " + where) + llformat(". Kept a copy as version %d.", (S32)app["versions"].size());
+    if (problems > 0) msg += llformat(" Note: %d checklist item%s still flagged.", problems, problems == 1 ? " was" : "s were");
+    setLocalStatus(msg);
+}
+
+void FSFloaterRPAssist::onAppNotesSave()
+{
+    if (mAppPid.empty()) return;
+    LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+    app["admin_notes"] = getChild<LLTextEditor>("app_admin_notes")->getText();
+    FSRPAssist::instance().saveApplication(mAppPid, app);
+    setLocalStatus("Admin notes saved.");
+}
+
+void FSFloaterRPAssist::onAppDocx()
+{
+    if (mAppPid.empty()) return;
+    FSRPAssist& rp = FSRPAssist::instance();
+    try
+    {
+        LLSD app = rp.applicationFor(mAppPid);
+        LLSD sheet = rp.sheetFor(mAppPid);
+        std::string tfile = app["template"].asString();
+        std::string suffix;
+        const S32 ver = getChild<LLComboBox>("app_versions")->getValue().asInteger();
+        if (ver >= 0 && ver < (S32)app["versions"].size())
+        {
+            const LLSD v = app["versions"][ver];
+            sheet = v["sheet"];
+            app["extra"] = v["extra"];
+            tfile = v["template"].asString();
+            suffix = llformat(" v%d", ver + 1);
+        }
+        const FSRPApp::Template t = FSRPApp::loadTemplate(tfile);
+        const std::string dir = gDirUtilp->add(rp.dataDir(), "characters");
+        LLFile::mkdir(dir);
+        const std::string path = gDirUtilp->add(dir, FSRPApp::safeFileName(sheet["name"].asString()) + " application" + suffix + ".docx");
+        FSRPApp::writeDocx(path, t, sheet, app, rp.characterImageDir(mAppPid));
+        openWithSystem(dir);
+        setLocalStatus("Saved " + gDirUtilp->getBaseFileName(path) + ". Open it in Word or Google Docs to check it before you send it.");
+    }
+    catch (const std::exception& e)
+    {
+        setLocalStatus(e.what());
+    }
+}
+
+void FSFloaterRPAssist::onAppDiscord()
+{
+    if (mAppPid.empty()) return;
+    if (mDiscordParts.empty())
+    {
+        FSRPAssist& rp = FSRPAssist::instance();
+        const LLSD app = rp.applicationFor(mAppPid);
+        mDiscordParts = FSRPApp::discordParts(FSRPApp::loadTemplate(app["template"].asString()), rp.sheetFor(mAppPid), app);
+        mDiscordNext = 0;
+        if (mDiscordParts.empty()) return;
+    }
+    const size_t total = mDiscordParts.size();
+    const size_t i = mDiscordNext;
+    copyText(mDiscordParts[i]);
+    mDiscordNext = (i + 1) % total;
+    LLButton* btn = getChild<LLButton>("app_discord_btn");
+    if (total == 1)
+    {
+        setLocalStatus("Copied. Paste it in Discord, then attach your pictures.");
+        mDiscordParts.clear();
+        return;
+    }
+    if (mDiscordNext == 0)
+    {
+        btn->setLabel(std::string("Copy for Discord"));
+        mDiscordParts.clear();
+        setLocalStatus(llformat("Copied part %d of %d, the last one. Attach your pictures after it.", (S32)total, (S32)total));
+    }
+    else
+    {
+        btn->setLabel(llformat("Copy for Discord (%d/%d)", (S32)mDiscordNext + 1, (S32)total));
+        setLocalStatus(llformat("Copied part %d of %d. Paste it in Discord, then click again for the next part.", (S32)i + 1, (S32)total));
+    }
+}
+
+void FSFloaterRPAssist::openUrlFromTemplate(bool rules)
+{
+    if (mAppPid.empty()) return;
+    const LLSD app = FSRPAssist::instance().applicationFor(mAppPid);
+    const FSRPApp::Template t = FSRPApp::loadTemplate(app["template"].asString());
+    std::string url = rules ? t.rules_url : t.apply_url;
+    if (url.empty()) return;
+    if (url.find("://") == std::string::npos) url = "https://" + url;
+    LLWeb::loadURLExternal(url);
 }
 
 // ---------------------------------------------------------------------------- settings

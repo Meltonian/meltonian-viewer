@@ -38,6 +38,7 @@ public:
     ~FSFloaterRPAssist() override;
 
     bool postBuild() override;
+    void reshape(S32 width, S32 height, bool called_from_parent = true) override;
     bool handleToolTip(S32 x, S32 y, MASK mask) override;   // Meltonian tooltip timing
     void onOpen(const LLSD& key) override;
 
@@ -45,7 +46,7 @@ public:
     static void registerMenuCallbacks();
     void        showTab(const std::string& tab_name);
 
-    enum EPick { PICK_IMPORT, PICK_SOURCE_FILE, PICK_EXPORT };
+    enum EPick { PICK_IMPORT, PICK_SOURCE_FILE, PICK_EXPORT, PICK_APP_IMAGES };
     void onFilesPicked(EPick what, const std::vector<std::string>& files);
 
 private:
@@ -108,6 +109,25 @@ private:
     void onBuilderSave(bool use_in_rp);
     void onBuilderExport();
     void onBuilderGoogleDocs();
+    void markAIFields(const std::string& pid);
+
+    // character application
+    void refreshApplication();
+    void loadAppField();
+    void onAppStatus();
+    void onAppFieldSave();
+    void onAppAddImages(const std::vector<std::string>& files);
+    void onAppImageUp();
+    void onAppImageRemove();
+    void onAppCaption();
+    void onAppSubmit();
+    void onAppNotesSave();
+    void onAppDocx();
+    void onAppDiscord();
+    void onAppActivate();
+    void openUrlFromTemplate(bool rules);
+    S32  selectedImage() const;
+    bool appTabVisible();
 
     // settings
     void onApiKeySave();
@@ -120,6 +140,17 @@ private:
     boost::signals2::connection mLooksConnection;
     LLScrollListCtrl* mLooksList = nullptr;
     std::string       mLooksPid;                    // character shown on the Looks tab
+
+    class LLScrollContainer* mContentScroll = nullptr;   // the whole window scrolls when short
+    LLPanel*          mContentPanel = nullptr;
+    void              fitContent();
+
+    std::string       mAppPid;                      // character shown on the Application tab
+    std::string       mAppLoadedPid;                // whose notes/answer are in the editors
+    std::string       mAppFieldKey;                 // question selected in the checklist
+    std::vector<std::string> mDiscordParts;         // Copy for Discord, part by part
+    size_t            mDiscordNext = 0;
+    std::vector<std::string> mPendingAIFields;      // Builder fields Claude filled, not saved yet
 
     LLComboBox*       mCharacterCombo = nullptr;
     LLTextBox*        mRegionText = nullptr;
