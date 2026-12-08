@@ -2387,6 +2387,34 @@ void FSRPAssist::setDocUrl(const std::string& pid, const std::string& url)
     notify(CHANGED_PROFILES);
 }
 
+LLSD FSRPAssist::applicationFor(const std::string& pid) const
+{
+    LLSD p = getProfile(pid);
+    return p.isMap() && p["app"].isMap() ? p["app"] : LLSD::emptyMap();
+}
+
+void FSRPAssist::saveApplication(const std::string& pid, const LLSD& app)
+{
+    LLSD p = getProfile(pid);
+    if (!p.isMap()) throw std::runtime_error("Save the character on the Builder tab first.");
+    p["app"] = app;
+    p["updated"] = nowSecs();
+    writeProfile(p);
+    notify(CHANGED_PROFILES);
+}
+
+std::string FSRPAssist::characterImageDir(const std::string& pid) const
+{
+    if (!isHexId(pid, 12)) throw std::runtime_error("Character not found.");
+    std::string dir = gDirUtilp->add(dataDir(), "characters");
+    LLFile::mkdir(dir);
+    dir = gDirUtilp->add(dir, pid);
+    LLFile::mkdir(dir);
+    dir = gDirUtilp->add(dir, "images");
+    LLFile::mkdir(dir);
+    return dir;
+}
+
 // ============================================================================ drafting
 
 void FSRPAssist::draft(const std::string& notes, const std::string& length_in)

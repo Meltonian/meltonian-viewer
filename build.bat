@@ -2,6 +2,19 @@
 REM Meltonian custom Firestorm build: configure + compile + package
 setlocal
 set ROOT=%~dp0
+REM refuse to build from a network share (mapped NAS drive or \\server path): it is slow and the build files break
+if "%ROOT:~0,2%"=="\\" goto netdrive
+set "NETROOT="
+for /f "delims=" %%N in ('powershell -NoProfile -Command "(Get-PSDrive -Name '%ROOT:~0,1%' -ErrorAction SilentlyContinue).DisplayRoot"') do set "NETROOT=%%N"
+if defined NETROOT goto netdrive
+goto localdrive
+:netdrive
+echo This copy is on a network drive (%ROOT%).
+echo Build from the project folder on this PC instead, e.g. D:\FirestormBuild.
+echo (If this PC has none yet, put setup_pc.bat in a local folder and run it.)
+pause
+exit /b 1
+:localdrive
 set SRC=%ROOT%phoenix-firestorm
 set AUTOBUILD_VARIABLES_FILE=%ROOT%fs-build-variables\variables
 set AUTOBUILD_VSVER=180
