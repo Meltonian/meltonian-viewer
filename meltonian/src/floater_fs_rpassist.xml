@@ -58,7 +58,9 @@
             <layout_panel name="scene_main" auto_resize="true" user_resize="false" height="216">
               <text_editor name="scene_log" tool_tip="The scene so far: in-character posts from everyone nearby while RP is on in this sim. Your own posts are marked." follows="all" layout="topleft" left="4" top="2" width="648" height="190"
                 read_only="true" word_wrap="true" max_length="1000000" parse_urls="false" spellcheck="false" embedded_items="false" font="SansSerif" />
-              <text name="participants_text" follows="left|right|bottom" layout="topleft" left="6" top="196" width="474" height="16" use_ellipses="true" />
+              <text name="participants_text" follows="left|right|bottom" layout="topleft" left="6" top="196" width="390" height="16" use_ellipses="true" />
+              <button name="scene_pop_btn" follows="right|bottom" layout="topleft" left="400" top="193" width="82" height="20" label="Pop out"
+                tool_tip="Open a small Scene window you can keep beside the world view while you play." />
               <check_box name="scene_colors_check" control_name="RPAssistSpeakerColors" follows="right|bottom" layout="topleft" left="486" top="196" width="80" height="16"
                 label="Colours" tool_tip="Give each speaker their own colour" />
               <button name="export_btn" follows="right|bottom" layout="topleft" left="572" top="193" width="78" height="20" label="Export..."
@@ -89,8 +91,10 @@
 
         <!-- ===================================================== Draft -->
         <panel name="draft_tab" label="Draft" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
-          <line_editor name="draft_notes" tool_tip="Optional AI: a few words on what your character should do or feel in this post, e.g. refuses, but is frightened. Leave blank to let the draft follow the scene." follows="left|right|top" layout="topleft" left="4" top="6" width="400" height="20"
+          <line_editor name="draft_notes" tool_tip="Optional AI: a few words on what your character should do or feel in this post, e.g. refuses, but is frightened. Leave blank to let the draft follow the scene." follows="left|right|top" layout="topleft" left="4" top="6" width="318" height="20"
             label="Notes for this post: what your character should do, mood, intent (optional)" />
+          <button name="draft_pop_btn" follows="right|top" layout="topleft" left="326" top="6" width="80" height="20" label="Pop out"
+            tool_tip="Open a small post window (draft, edit, send) you can keep beside the world view while you play." />
           <combo_box name="draft_length" tool_tip="Optional AI: how long the drafts should be." follows="right|top" layout="topleft" left="410" top="6" width="80" height="20" />
           <button name="draft_btn" tool_tip="Optional AI: write draft options for your next post in your character's voice, from the scene, your character sheet and your notes." follows="right|top" layout="topleft" left="494" top="6" width="76" height="20" label="Draft" />
           <button name="clear_drafts_btn" tool_tip="Clear the draft options and the post box." follows="right|top" layout="topleft" left="574" top="6" width="78" height="20" label="Clear" />
@@ -130,6 +134,8 @@
             tool_tip="Summarise everything this person has posted in the scene" />
           <button name="recap_btn" tool_tip="Optional AI: summarise everything one watched person has posted in this scene so far." follows="left|top" layout="topleft" left="228" top="32" width="70" height="20" label="Recap" />
           <button name="hl_clear_btn" tool_tip="Clear the summaries below." follows="left|top" layout="topleft" left="302" top="32" width="70" height="20" label="Clear" />
+          <button name="hl_pop_btn" follows="left|top" layout="topleft" left="376" top="32" width="80" height="20" label="Pop out"
+            tool_tip="Open a small Highlights window you can keep beside the world view while you play." />
           <text_editor name="highlights_log" tool_tip="Summaries of watched people's posts, newest at the bottom." follows="all" layout="topleft" left="4" top="58" width="648" height="394"
             read_only="true" word_wrap="true" max_length="200000" parse_urls="false" spellcheck="false" embedded_items="false" font="SansSerif" />
         </panel>

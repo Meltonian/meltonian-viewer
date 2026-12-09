@@ -395,6 +395,11 @@ bool FSFloaterRPAssist::postBuild()
         if (!url.empty()) LLWeb::loadURLExternal(url);
     });
 
+    // small pop-out windows to keep beside the world view
+    getChild<LLButton>("scene_pop_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { LLFloaterReg::showInstance("fs_rp_pop_scene"); });
+    getChild<LLButton>("draft_pop_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { LLFloaterReg::showInstance("fs_rp_pop_draft"); });
+    getChild<LLButton>("hl_pop_btn")->setCommitCallback([](LLUICtrl*, const LLSD&) { LLFloaterReg::showInstance("fs_rp_pop_highlights"); });
+
     // character application
     getChild<LLComboBox>("app_select")->setCommitCallback([this](LLUICtrl* ctrl, const LLSD&)
     {

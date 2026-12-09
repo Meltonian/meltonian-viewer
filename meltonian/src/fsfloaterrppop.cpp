@@ -1,0 +1,295 @@
+/**
+ * @file fsfloaterrppop.cpp
+ * @brief Meltonian Viewer: small pop-out windows for RP Assist's Scene, Draft and Highlights.
+ *
+ * $LicenseInfo:firstyear=2026&license=viewerlgpl$
+ * Meltonian Viewer additions.
+ * $/LicenseInfo$
+ */
+
+#include "llviewerprecompiledheaders.h"
+
+#include "fsfloaterrppop.h"
+
+#include "fsfloaterrpassist.h"
+#include "fsmeltoniantips.h"
+#include "fsrpassist.h"
+#include "llbutton.h"
+#include "llclipboard.h"
+#include "llcombobox.h"
+#include "llfloaterreg.h"
+#include "lllineeditor.h"
+#include "llstyle.h"
+#include "lltextbox.h"
+#include "lltexteditor.h"
+#include "llviewercontrol.h"
+
+#include <set>
+
+namespace
+{
+    LLStyle::Params colored(const LLColor4& c)
+    {
+        LLStyle::Params p;
+        p.color(c);
+        return p;
+    }
+
+    LLColor4 speakerColor(const std::string& name)
+    {
+        static LLCachedControl<bool> colors(gSavedSettings, "RPAssistSpeakerColors", true);
+        return colors ? FSRPAssist::speakerColor(name) : LLColor4(0.92f, 0.92f, 0.92f, 1.f);
+    }
+
+    std::string joinNames(const std::set<std::string>& names)
+    {
+        std::string out;
+        for (const auto& n : names) out += (out.empty() ? "" : ", ") + n;
+        return out;
+    }
+}
+
+FSFloaterRPPop::FSFloaterRPPop(const LLSD& key)
+    : LLFloater(key)
+{
+}
+
+FSFloaterRPPop::~FSFloaterRPPop()
+{
+    mEngineConnection.disconnect();
+}
+
+bool FSFloaterRPPop::postBuild()
+{
+    const std::string name = getInstanceName();
+    mMode = name == "fs_rp_pop_draft" ? MODE_DRAFT : name == "fs_rp_pop_highlights" ? MODE_HIGHLIGHTS : MODE_SCENE;
+
+    mLog = findChild<LLTextEditor>("pop_log");
+    mInfo = findChild<LLTextBox>("pop_info");
+    mOptions = findChild<LLComboBox>("pop_options");
+    mPost = findChild<LLTextEditor>("pop_post");
+    mPostLen = findChild<LLTextBox>("pop_post_len");
+
+    // every pop-out can bring up the full window on the matching tab
+    if (LLButton* full = findChild<LLButton>("pop_full_btn"))
+    {
+        full->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            const char* tab = mMode == MODE_DRAFT ? "draft_tab" : mMode == MODE_HIGHLIGHTS ? "highlights_tab" : "scene_tab";
+            if (auto* rp = LLFloaterReg::showTypedInstance<FSFloaterRPAssist>("fs_rpassist", LLSD(), true)) rp->showTab(tab);
+        });
+    }
+
+    if (mMode == MODE_DRAFT)
+    {
+        getChild<LLButton>("pop_draft_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            FSRPAssist::instance().draft(getChild<LLLineEditor>("pop_notes")->getText(), "");
+            refreshDraft();
+        });
+        getChild<LLLineEditor>("pop_notes")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            FSRPAssist::instance().draft(getChild<LLLineEditor>("pop_notes")->getText(), "");
+            refreshDraft();
+        });
+        getChild<LLLineEditor>("pop_notes")->setCommitOnFocusLost(false);
+        mOptions->setCommitCallback([this](LLUICtrl*, const LLSD&) { onOptionSelect(); });
+        mPost->setKeystrokeCallback([this](LLTextEditor*) { updatePostLength(); });
+        getChild<LLButton>("pop_send_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            const std::string text = mPost->getText();
+            if (text.find_first_not_of(" \r\n\t") == std::string::npos) return;
+            FSRPAssist::instance().sendInWorld(text, getChild<LLComboBox>("pop_send_mode")->getValue().asString());
+        });
+        getChild<LLButton>("pop_copy_btn")->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        {
+            const LLWString w = utf8str_to_wstring(mPost->getText());
+            LLClipboard::instance().copyToClipboard(w, 0, (S32)w.size());
+        });
+        getChild<LLComboBox>("pop_send_mode")->selectFirstItem();
+    }
+
+    mEngineConnection = FSRPAssist::instance().setChangedCallback([this](U32 what) { onEngineChanged(what); });
+    return true;
+}
+
+void FSFloaterRPPop::onOpen(const LLSD& key)
+{
+    FSRPAssist::instance().init();
+    mShownDisplayCount = 0;
+    onEngineChanged(FSRPAssist::CHANGED_ALL);
+}
+
+bool FSFloaterRPPop::handleToolTip(S32 x, S32 y, MASK mask)
+{
+    return FSMeltonianTips::handleToolTip(this, x, y, mask) || LLFloater::handleToolTip(x, y, mask);
+}
+
+void FSFloaterRPPop::onEngineChanged(U32 what)
+{
+    if (!getVisible()) return;
+    switch (mMode)
+    {
+    case MODE_SCENE:
+        if (what & (FSRPAssist::CHANGED_SCENE | FSRPAssist::CHANGED_ROSTER | FSRPAssist::CHANGED_STATUS)) refreshScene();
+        break;
+    case MODE_DRAFT:
+        if (what & (FSRPAssist::CHANGED_DRAFT | FSRPAssist::CHANGED_STATUS)) refreshDraft();
+        break;
+    case MODE_HIGHLIGHTS:
+        if (what & (FSRPAssist::CHANGED_HIGHLIGHTS | FSRPAssist::CHANGED_STATUS)) refreshHighlights();
+        break;
+    }
+}
+
+// ---------------------------------------------------------------------------- scene
+
+void FSFloaterRPPop::refreshScene()
+{
+    if (!mLog) return;
+    const FSRPAssist& rp = FSRPAssist::instance();
+    mLog->clear();
+    const LLColor4 dim(0.6f, 0.6f, 0.6f, 1.f);
+    const LLColor4 mine(0.55f, 0.75f, 1.0f, 1.f);
+    const LLColor4 text_col(0.92f, 0.92f, 0.92f, 1.f);
+    std::vector<const FSRPAssist::Entry*> entries = rp.windowEntries();
+    const size_t start = entries.size() > 150 ? entries.size() - 150 : 0;
+    bool first = true;
+    for (size_t i = start; i < entries.size(); ++i)
+    {
+        const FSRPAssist::Entry& e = *entries[i];
+        if (e.ooc) continue;                               // the pop-out is for the story; OOC stays in the full window
+        const std::string who = e.me ? "(you) " + e.speaker : e.speaker;
+        mLog->appendText(who, !first, colored(e.me ? mine : speakerColor(e.speaker)));
+        first = false;
+        const std::string sep = !e.emote ? ": " : (e.text.rfind("'", 0) == 0 ? "" : " ");
+        mLog->appendText(sep + e.text, false, colored(text_col));
+    }
+    if (first)
+    {
+        mLog->appendText(rp.rpActive() ? "Waiting for posts nearby." : "RP is off in this region. Type /rp in chat to start following the scene.",
+                         false, colored(dim));
+    }
+    mLog->setCursorAndScrollToEnd();
+
+    if (mInfo)
+    {
+        const std::set<std::string> active = rp.activeParticipants(LLDate::now().secondsSinceEpoch());
+        std::string line = active.empty() ? std::string("No one else has posted lately.") : "In scene: " + joinNames(active);
+        if (rp.hasPosted() && !rp.postedSince().empty()) line += "  |  Since you: " + joinNames(rp.postedSince());
+        mInfo->setText(line);
+    }
+}
+
+// ---------------------------------------------------------------------------- draft
+
+void FSFloaterRPPop::refreshDraft()
+{
+    if (!mOptions || !mPost) return;
+    const FSRPAssist& rp = FSRPAssist::instance();
+    const std::vector<FSRPAssist::DisplayItem>& display = rp.display();
+    mOptions->removeall();
+    mOptionIndex.clear();
+    S32 first_new = -1;
+    for (size_t d = 0; d < display.size(); ++d)
+    {
+        const FSRPAssist::DisplayItem& item = display[d];
+        if (item.user) continue;
+        for (size_t k = 0; k < item.options.size(); ++k)
+        {
+            if (d >= mShownDisplayCount && first_new < 0) first_new = (S32)mOptionIndex.size();
+            mOptions->add(llformat("%d. ", (S32)k + 1) + item.options[k].label, LLSD((S32)mOptionIndex.size()));
+            mOptionIndex.emplace_back((S32)d, (S32)k);
+        }
+    }
+    if (mOptionIndex.empty())
+    {
+        mOptions->add(rp.busy() ? "Drafting..." : "No options yet: add notes and click Draft", LLSD(-1));
+        mOptions->selectFirstItem();
+        if (display.empty()) mPost->clear();
+    }
+    else if (first_new >= 0)
+    {
+        mOptions->selectByValue(LLSD(first_new));       // a new round arrived: show its first option
+        onOptionSelect();
+    }
+    mShownDisplayCount = display.size();
+    getChild<LLButton>("pop_draft_btn")->setEnabled(!rp.busy());
+    updatePostLength();
+    refreshStatus();
+}
+
+void FSFloaterRPPop::onOptionSelect()
+{
+    const S32 row = mOptions->getValue().asInteger();
+    if (row < 0 || row >= (S32)mOptionIndex.size()) return;
+    const auto [d, k] = mOptionIndex[row];
+    const std::vector<FSRPAssist::DisplayItem>& display = FSRPAssist::instance().display();
+    if (d < 0 || d >= (S32)display.size() || k < 0 || k >= (S32)display[d].options.size()) return;
+    mPost->setText(display[d].options[k].text);
+    updatePostLength();
+}
+
+void FSFloaterRPPop::updatePostLength()
+{
+    if (!mPostLen || !mPost) return;
+    std::string text = mPost->getText();
+    for (char& c : text)
+    {
+        if (c == '\n' || c == '\r') c = ' ';
+    }
+    if (text.find_first_not_of(' ') == std::string::npos)
+    {
+        mPostLen->setText(LLStringUtil::null);
+        return;
+    }
+    if (gSavedSettings.getString("RPAssistPostVia") != "avatar")
+    {
+        text = llformat("/%d ", llmax(1, gSavedSettings.getS32("RPAssistEmoteChannel"))) + text;
+    }
+    S32 bytes = 0, parts = 0, limit = 1023;
+    FSRPAssist::lengthInfo(text, bytes, parts, limit);
+    mPostLen->setText(parts > 1 ? llformat("%d bytes, %d lines", bytes, parts) : llformat("%d bytes", bytes));
+    mPostLen->setColor(parts > 1 ? LLColor4(1.f, 0.72f, 0.3f, 1.f) : LLColor4(0.65f, 0.75f, 0.8f, 1.f));
+}
+
+void FSFloaterRPPop::refreshStatus()
+{
+    if (mMode != MODE_DRAFT || !mInfo) return;
+    const FSRPAssist& rp = FSRPAssist::instance();
+    std::string s = rp.status();
+    if (s.empty() && !rp.hasApiKey()) s = "Drafting needs an AI service (RP Assist, Settings). Typing your own post works without it.";
+    mInfo->setText(s);
+}
+
+// ---------------------------------------------------------------------------- highlights
+
+void FSFloaterRPPop::refreshHighlights()
+{
+    if (!mLog) return;
+    const FSRPAssist& rp = FSRPAssist::instance();
+    mLog->clear();
+    const LLColor4 dim(0.6f, 0.6f, 0.6f, 1.f);
+    const LLColor4 star(1.0f, 0.85f, 0.35f, 1.f);
+    const LLColor4 text_col(0.92f, 0.92f, 0.92f, 1.f);
+    bool first = true;
+    S32 shown = 0;
+    // oldest first, newest at the bottom, like chat
+    std::vector<const FSRPAssist::Highlight*> recent;
+    for (auto it = rp.highlights().rbegin(); it != rp.highlights().rend() && shown < 15; ++it, ++shown) recent.push_back(&*it);
+    for (auto it = recent.rbegin(); it != recent.rend(); ++it)
+    {
+        const FSRPAssist::Highlight& h = **it;
+        mLog->appendText(h.speaker, !first, colored(speakerColor(h.speaker)));
+        first = false;
+        if (h.for_you) mLog->appendText("  * you", false, colored(star));
+        for (const std::string& b : h.bullets) mLog->appendText(" - " + b, true, colored(text_col));
+    }
+    if (first)
+    {
+        mLog->appendText(rp.watchList().empty() ? "Watch people on RP Assist's Highlights tab and their posts are summarised here."
+                                                : "Nothing yet.", false, colored(dim));
+    }
+    if (rp.highlightsBusy()) mLog->appendText("Summarising...", true, colored(dim));
+    mLog->setCursorAndScrollToEnd();
+}
