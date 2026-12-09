@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<!-- FS:Meltonian  small pop-out window with RP Assist's Scene, Post and Highlights as tabs -->
+<floater name="fs_rp_pop"
+  title="RP"
+  positioning="cascading"
+  legacy_header_height="18"
+  can_resize="true"
+  can_close="true"
+  can_minimize="true"
+  height="300"
+  width="420"
+  min_width="280"
+  min_height="180"
+  layout="topleft"
+  save_rect="true"
+  single_instance="true">
+
+  <tab_container name="pop_tabs" follows="all" layout="topleft" left="0" top="18" width="420" height="282" tab_position="top">
+
+    <!-- Scene -->
+    <panel name="pop_scene" label="Scene" follows="all" layout="topleft" left="0" top="0" width="420" height="261">
+      <text_editor name="pop_scene_log" follows="all" layout="topleft" left="4" top="4" width="412" height="226"
+        read_only="true" word_wrap="true" max_length="1000000" parse_urls="false" spellcheck="false" embedded_items="false" font="SansSerif"
+        tool_tip="In-character posts from everyone nearby, newest at the bottom. OOC lines and the posting order are in the full RP Assist window." />
+      <text name="pop_scene_info" follows="left|right|bottom" layout="topleft" left="6" top="238" width="320" height="16" use_ellipses="true"
+        tool_tip="Who has posted in the last 20 minutes, and who has posted since your last post." />
+      <button name="pop_scene_full" follows="right|bottom" layout="topleft" left="334" top="235" width="82" height="20" label="Full window"
+        tool_tip="Open the full RP Assist window on its Scene tab." />
+    </panel>
+
+    <!-- Post -->
+    <panel name="pop_draft" label="Post" follows="all" layout="topleft" left="0" top="0" width="420" height="261">
+      <line_editor name="pop_notes" follows="left|right|top" layout="topleft" left="4" top="4" width="334" height="20" max_length_bytes="1000"
+        label="Notes for this post (optional)"
+        tool_tip="Optional AI: what your character should do or feel in this post. Press Enter or click Draft." />
+      <button name="pop_draft_btn" follows="right|top" layout="topleft" left="342" top="4" width="74" height="20" label="Draft"
+        tool_tip="Optional AI: write draft options for your next post from the scene, your character and your notes." />
+      <combo_box name="pop_options" follows="left|right|top" layout="topleft" left="4" top="28" width="412" height="20"
+        tool_tip="The draft options. Pick one to put it in the box below, where you can edit it." />
+      <text_editor name="pop_post" follows="all" layout="topleft" left="4" top="52" width="412" height="156"
+        read_only="false" word_wrap="true" max_length="16000" parse_urls="false" spellcheck="true" embedded_items="false" font="SansSerif"
+        tool_tip="Your post. Type your own, or edit a draft option." />
+      <combo_box name="pop_send_mode" follows="left|bottom" layout="topleft" left="4" top="214" width="72" height="20"
+        tool_tip="Auto sends as an emote when the post starts with your character's name or a lowercase action.">
+        <combo_item name="auto" value="auto">Auto</combo_item>
+        <combo_item name="emote" value="emote">Emote</combo_item>
+        <combo_item name="say" value="say">Say</combo_item>
+      </combo_box>
+      <button name="pop_send_btn" follows="left|bottom" layout="topleft" left="80" top="214" width="62" height="20" label="Send"
+        tool_tip="Say this in local chat as your character (through your RP titler) or as yourself, as set in RP Assist's Settings." />
+      <button name="pop_copy_btn" follows="left|bottom" layout="topleft" left="146" top="214" width="54" height="20" label="Copy"
+        tool_tip="Copy the post to the clipboard." />
+      <text name="pop_post_len" follows="left|right|bottom" layout="topleft" left="206" top="217" width="124" height="16"
+        tool_tip="Size of the post and how many chat lines it will be sent as (SL allows 1,024 bytes per line)." />
+      <button name="pop_draft_full" follows="right|bottom" layout="topleft" left="334" top="214" width="82" height="20" label="Full window"
+        tool_tip="Open the full RP Assist window on its Draft tab: length, refine, continuity check and test posts." />
+      <text name="pop_draft_info" follows="left|right|bottom" layout="topleft" left="6" top="240" width="410" height="16" use_ellipses="true" />
+    </panel>
+
+    <!-- Highlights -->
+    <panel name="pop_highlights" label="Highlights" follows="all" layout="topleft" left="0" top="0" width="420" height="261">
+      <text_editor name="pop_hl_log" follows="all" layout="topleft" left="4" top="4" width="412" height="226"
+        read_only="true" word_wrap="true" max_length="200000" parse_urls="false" spellcheck="false" embedded_items="false" font="SansSerif"
+        tool_tip="Short summaries of the posts of the people you watch, newest at the bottom. Choose who to watch on RP Assist's Highlights tab." />
+      <button name="pop_hl_full" follows="right|bottom" layout="topleft" left="334" top="235" width="82" height="20" label="Full window"
+        tool_tip="Open the full RP Assist window on its Highlights tab, to change who you watch or ask for a recap." />
+    </panel>
+
+  </tab_container>
+</floater>

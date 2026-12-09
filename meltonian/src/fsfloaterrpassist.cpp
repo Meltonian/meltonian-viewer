@@ -14,6 +14,7 @@
 
 #include "fsmeltoniantips.h"
 #include "fsfloaterrpassist.h"
+#include "fsfloaterrppop.h"
 
 #include "fsrpapplication.h"
 #include "fsrpassist.h"
@@ -394,6 +395,17 @@ bool FSFloaterRPAssist::postBuild()
         const std::string url = FSRPAssist::instance().getProfile(mBuilderPid)["doc_url"].asString();
         if (!url.empty()) LLWeb::loadURLExternal(url);
     });
+
+    // small pop-out windows to keep beside the world view
+    for (const auto& [btn, tab] : { std::pair<const char*, const char*>{ "scene_pop_btn", "scene" },
+                                    { "draft_pop_btn", "draft" }, { "hl_pop_btn", "highlights" } })
+    {
+        const std::string which = tab;
+        getChild<LLButton>(btn)->setCommitCallback([which](LLUICtrl*, const LLSD&)
+        {
+            if (auto* pop = LLFloaterReg::showTypedInstance<FSFloaterRPPop>("fs_rp_pop", LLSD(which), true)) pop->selectTab(which);
+        });
+    }
 
     // character application
     getChild<LLComboBox>("app_select")->setCommitCallback([this](LLUICtrl* ctrl, const LLSD&)
