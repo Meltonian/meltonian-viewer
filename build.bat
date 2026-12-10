@@ -31,6 +31,14 @@ if errorlevel 2 (
   pause
   exit /b 1
 )
+REM tell (don't act) when Firestorm has newer code than the version this project builds on
+set "FSNEW="
+git -C "%SRC%" fetch -q origin master >nul 2>&1 && for /f %%N in ('git -C "%SRC%" rev-list --count HEAD..FETCH_HEAD') do set "FSNEW=%%N"
+if defined FSNEW if not "%FSNEW%"=="0" (
+  echo.
+  echo Note: Firestorm has %FSNEW% newer change^(s^) not in this build. Run update_firestorm.bat to see them and build on them.
+  echo.
+)
 call "%ROOT%venv\Scripts\activate.bat"
 REM Cygwin tools (patch, bash) after the Windows ones
 set "PATH=%PATH%;C:\cygwin64\bin"
