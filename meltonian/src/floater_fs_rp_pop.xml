@@ -31,9 +31,9 @@
     <!-- Post -->
     <panel name="pop_draft" label="Post" follows="all" layout="topleft" left="0" top="0" width="420" height="261">
       <line_editor name="pop_notes" follows="left|right|top" layout="topleft" left="4" top="4" width="334" height="20" max_length_bytes="1000"
-        label="Notes for this post (optional)"
+        label="✦ Notes for this post (optional)"
         tool_tip="Optional AI: what your character should do or feel in this post. Press Enter or click Draft." />
-      <button name="pop_draft_btn" follows="right|top" layout="topleft" left="342" top="4" width="74" height="20" label="Draft"
+      <button name="pop_draft_btn" follows="right|top" layout="topleft" left="342" top="4" width="74" height="20" label="✦ Draft"
         tool_tip="Optional AI: write draft options for your next post from the scene, your character and your notes." />
       <combo_box name="pop_options" follows="left|right|top" layout="topleft" left="4" top="28" width="412" height="20"
         tool_tip="The draft options. Pick one to put it in the box below, where you can edit it." />

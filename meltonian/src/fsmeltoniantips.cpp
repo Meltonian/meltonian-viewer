@@ -13,7 +13,10 @@
 #include "llviewerprecompiledheaders.h"
 #include "fsmeltoniantips.h"
 
+#include "llbutton.h"
+#include "llcheckboxctrl.h"
 #include "llfocusmgr.h"
+#include "lllineeditor.h"
 #include "llpanel.h"
 #include "llscrolllistctrl.h"
 #include "lltextbase.h"
@@ -66,4 +69,40 @@ bool FSMeltonianTips::handleToolTip(LLView* root, S32 x, S32 y, MASK mask)
         .visible_time_over(3600.f)
         .visible_time_far(0.f));
     return true;
+}
+
+namespace
+{
+    const char* AI_TIP_PREFIX = "Needs AI: set up an AI service on RP Assist's Settings tab to use this.\n";
+}
+
+void FSMeltonianTips::markAI(LLView* root, const std::vector<std::string>& names, bool ready)
+{
+    if (!root) return;
+    static const LLColor4 accent(0.58f, 0.40f, 0.92f, 1.f);       // the AI purple
+    static const LLColor4 accent_hint(0.58f, 0.40f, 0.92f, 0.75f); // for the grey hint text in empty boxes
+    const std::string prefix = AI_TIP_PREFIX;
+    for (const std::string& name : names)
+    {
+        LLUICtrl* ctrl = root->findChild<LLUICtrl>(name);
+        if (!ctrl) continue;
+        if (LLButton* btn = dynamic_cast<LLButton*>(ctrl))
+        {
+            btn->setUnselectedLabelColor(accent);
+            btn->setSelectedLabelColor(accent);
+        }
+        else if (LLCheckBoxCtrl* check = dynamic_cast<LLCheckBoxCtrl*>(ctrl))
+        {
+            check->setEnabledColor(accent);
+        }
+        else if (LLLineEditor* line = dynamic_cast<LLLineEditor*>(ctrl))
+        {
+            line->setTentativeFgColor(accent_hint);
+        }
+        std::string tip = ctrl->getToolTip();
+        const bool has_prefix = tip.rfind(prefix, 0) == 0;
+        if (!ready && !has_prefix) ctrl->setToolTip(prefix + tip);
+        if (ready && has_prefix) ctrl->setToolTip(tip.substr(prefix.size()));
+        ctrl->setEnabled(ready);
+    }
 }

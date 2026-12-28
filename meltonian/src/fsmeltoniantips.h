@@ -17,6 +17,9 @@
 #include "stdtypes.h"
 #include "indra_constants.h"
 
+#include <string>
+#include <vector>
+
 class LLView;
 
 namespace FSMeltonianTips
@@ -24,4 +27,10 @@ namespace FSMeltonianTips
     // Call from a floater's handleToolTip(). Returns true when it handled (or suppressed) the tooltip;
     // false means "not ours", so the caller falls back to the normal handling.
     bool handleToolTip(LLView* root, S32 x, S32 y, MASK mask);
+
+    // Controls that use AI: their labels carry the AI mark (\u2726) in the layout files; this gives
+    // them the AI colour, and while no AI service is set up (ready = false) greys them out and
+    // starts their tooltips with how to set one up. With ready = true they are enabled again: the
+    // caller then applies its own conditions (busy, nothing to refine...).
+    void markAI(LLView* root, const std::vector<std::string>& names, bool ready);
 }

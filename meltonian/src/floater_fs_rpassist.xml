@@ -75,16 +75,16 @@
               <line_editor name="test_text" tool_tip="Test mode: the text of a post to add to the scene, for the partner named above or for yourself." follows="left|right|top" layout="topleft" left="4" top="44" width="646" height="20"
                 label="A post for that character, or for yourself" />
               <line_editor name="test_partners" tool_tip="Test mode (optional AI): names of the partners Claude plays, comma-separated. Leave blank and Claude invents them." follows="left|top" layout="topleft" left="4" top="70" width="250" height="20"
-                label="Scene partners, comma-separated (blank: Claude invents)" />
+                label="✦ Scene partners, comma-separated (blank: Claude invents)" />
               <line_editor name="test_direction" tool_tip="Test mode (optional AI): a nudge for where the scene goes next, e.g. a stranger accuses me of theft." follows="left|right|top" layout="topleft" left="258" top="70" width="392" height="20"
-                label="Optional direction: e.g. a stranger accuses me of theft" />
+                label="✦ Optional direction: e.g. a stranger accuses me of theft" />
               <text name="test_count_label" follows="left|top" layout="topleft" left="6" top="100" width="36" height="16">Posts:</text>
               <combo_box name="test_count" tool_tip="Test mode (optional AI): how many partner posts to write in one go." follows="left|top" layout="topleft" left="44" top="96" width="50" height="20" />
               <text name="test_length_label" follows="left|top" layout="topleft" left="102" top="100" width="46" height="16">Length:</text>
               <combo_box name="test_length" tool_tip="Test mode (optional AI): how long each partner post should be." follows="left|top" layout="topleft" left="150" top="96" width="86" height="20" />
-              <button name="test_reply_btn" tool_tip="Test mode (optional AI): have a scene partner reply now. Nothing is said in world." follows="left|top" layout="topleft" left="242" top="96" width="130" height="20" label="Scene partner reply" />
+              <button name="test_reply_btn" tool_tip="Test mode (optional AI): have a scene partner reply now. Nothing is said in world." follows="left|top" layout="topleft" left="242" top="96" width="138" height="20" label="✦ Scene partner reply" />
               <check_box name="test_auto_reply" tool_tip="Test mode (optional AI): partners reply on their own after each of your posts." control_name="RPAssistTestAutoReply" follows="left|top" layout="topleft" left="384" top="98" width="260" height="16"
-                label="Partners reply after each of my posts" />
+                label="✦ Partners reply after each of my posts" />
             </layout_panel>
           </layout_stack>
         </panel>
@@ -92,11 +92,11 @@
         <!-- ===================================================== Draft -->
         <panel name="draft_tab" label="Draft" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <line_editor name="draft_notes" tool_tip="Optional AI: a few words on what your character should do or feel in this post, e.g. refuses, but is frightened. Leave blank to let the draft follow the scene." follows="left|right|top" layout="topleft" left="4" top="6" width="318" height="20"
-            label="Notes for this post: what your character should do, mood, intent (optional)" />
+            label="✦ Notes for this post: what your character should do, mood, intent (optional)" />
           <button name="draft_pop_btn" follows="right|top" layout="topleft" left="326" top="6" width="80" height="20" label="Pop out"
             tool_tip="Open the small RP window on its Post tab (draft, edit, send) to keep beside the world view while you play." />
           <combo_box name="draft_length" tool_tip="Optional AI: how long the drafts should be." follows="right|top" layout="topleft" left="410" top="6" width="80" height="20" />
-          <button name="draft_btn" tool_tip="Optional AI: write draft options for your next post in your character's voice, from the scene, your character sheet and your notes." follows="right|top" layout="topleft" left="494" top="6" width="76" height="20" label="Draft" />
+          <button name="draft_btn" tool_tip="Optional AI: write draft options for your next post in your character's voice, from the scene, your character sheet and your notes." follows="right|top" layout="topleft" left="494" top="6" width="76" height="20" label="✦ Draft" />
           <button name="clear_drafts_btn" tool_tip="Clear the draft options and the post box." follows="right|top" layout="topleft" left="574" top="6" width="78" height="20" label="Clear" />
           <scroll_list name="options_list" tool_tip="Draft options. Click one to copy it into the post box below, where you can edit it." follows="left|right|top" layout="topleft" left="4" top="32" width="648" height="112"
             draw_heading="false" multi_select="false">
@@ -116,23 +116,23 @@
           <button name="post_test_btn" follows="left|bottom" layout="topleft" left="224" top="378" width="90" height="20" label="Post (test)"
             tool_tip="Add this to the scene as your post without saying it in world" />
           <button name="copy_btn" tool_tip="Copy the post to the clipboard, to paste anywhere." follows="left|bottom" layout="topleft" left="318" top="378" width="70" height="20" label="Copy" />
-          <button name="check_btn" follows="left|bottom" layout="topleft" left="392" top="378" width="70" height="20" label="Check"
+          <button name="check_btn" follows="left|bottom" layout="topleft" left="392" top="378" width="70" height="20" label="✦ Check"
             tool_tip="Optional AI: Claude checks this post against your character sheet, the setting lore and the scene, and lists contradictions" />
           <text name="post_len" follows="left|right|bottom" layout="topleft" left="468" top="381" width="184" height="16" halign="right"
             tool_tip="Size of the post and how many chat lines it will be sent as (SL allows 1,024 bytes per line)" />
           <line_editor name="refine_input" tool_tip="Optional AI: how to change the post, in plain words, e.g. shorter, angrier, or use option 2's opening with option 1's ending." follows="left|right|bottom" layout="topleft" left="4" top="406" width="566" height="20"
-            label="Refine: shorter, angrier, use option 2's opening with option 1's ending..." />
-          <button name="refine_btn" tool_tip="Optional AI: rewrite the post in the box following your instructions." follows="right|bottom" layout="topleft" left="574" top="406" width="78" height="20" label="Refine" />
+            label="✦ Refine: shorter, angrier, use option 2's opening with option 1's ending..." />
+          <button name="refine_btn" tool_tip="Optional AI: rewrite the post in the box following your instructions." follows="right|bottom" layout="topleft" left="574" top="406" width="78" height="20" label="✦ Refine" />
         </panel>
 
         <!-- ===================================================== Highlights -->
         <panel name="highlights_tab" label="Highlights" follows="all" layout="topleft" left="0" top="0" width="660" height="462">
           <line_editor name="watch_input" tool_tip="Optional AI: names of people to follow, comma-separated. Each of their in-character posts is summarised below." follows="left|right|top" layout="topleft" left="4" top="6" width="566" height="20"
-            label="Watch: names, comma-separated. Each of their in-character posts is summarised here." />
-          <button name="watch_btn" tool_tip="Start summarising the posts of the people named." follows="right|top" layout="topleft" left="574" top="6" width="78" height="20" label="Watch" />
+            label="✦ Watch: names, comma-separated. Each of their in-character posts is summarised here." />
+          <button name="watch_btn" tool_tip="Start summarising the posts of the people named." follows="right|top" layout="topleft" left="574" top="6" width="78" height="20" label="✦ Watch" />
           <combo_box name="recap_combo" follows="left|top" layout="topleft" left="4" top="32" width="220" height="20"
             tool_tip="Summarise everything this person has posted in the scene" />
-          <button name="recap_btn" tool_tip="Optional AI: summarise everything one watched person has posted in this scene so far." follows="left|top" layout="topleft" left="228" top="32" width="70" height="20" label="Recap" />
+          <button name="recap_btn" tool_tip="Optional AI: summarise everything one watched person has posted in this scene so far." follows="left|top" layout="topleft" left="228" top="32" width="70" height="20" label="✦ Recap" />
           <button name="hl_clear_btn" tool_tip="Clear the summaries below." follows="left|top" layout="topleft" left="302" top="32" width="70" height="20" label="Clear" />
           <button name="hl_pop_btn" follows="left|top" layout="topleft" left="376" top="32" width="80" height="20" label="Pop out"
             tool_tip="Open the small RP window on its Highlights tab to keep beside the world view while you play." />
@@ -278,8 +278,8 @@
             </panel>
           </scroll_container>
           <line_editor name="builder_ask" tool_tip="Optional AI: tell Claude what to do with the sheet in plain words, e.g. fill the gaps, make her older, add a rivalry with House Velaryon." follows="left|right|bottom" layout="topleft" left="4" top="366" width="410" height="20"
-            label="Ask Claude: fill the gaps, make her older, add a rivalry with House Velaryon..." />
-          <button name="builder_develop_btn" follows="right|bottom" layout="topleft" left="418" top="366" width="150" height="20" label="Develop with Claude"
+            label="✦ Ask Claude: fill the gaps, make her older, add a rivalry with House Velaryon..." />
+          <button name="builder_develop_btn" follows="right|bottom" layout="topleft" left="418" top="366" width="150" height="20" label="✦ Develop with Claude"
             tool_tip="Claude fills empty fields and applies your request, keeping what you wrote" />
           <button name="builder_undo_btn" tool_tip="Undo Claude's last change to the sheet." follows="right|bottom" layout="topleft" left="572" top="366" width="80" height="20" label="Undo" />
           <button name="builder_save_btn" follows="left|bottom" layout="topleft" left="4" top="394" width="90" height="20" label="Save draft"
@@ -490,7 +490,7 @@
             <text name="settings_help" follows="left|right|top" layout="topleft" left="8" top="432" width="640" height="72" word_wrap="true">
       Chat bar: /4 smiles faintly. emotes as your active character; start with a quote to speak instead. /3 Rain lashes the shutters. narrates with no name. /5 Ser Bran: draws his sword. speaks as anyone; later /5 lines reuse the last name. /draft notes drafts options without opening the window. /ooc text sends (( text )). /rp turns RP on or off in this region. /rp test [name] makes a throwaway character here for trying things out. To import characters from the old RP Assist server, copy its data/profiles .json files to this PC and use Characters, Import.
             </text>
-            <text name="ai_optional_note" follows="left|right|top" layout="topleft" left="8" top="508" width="640" height="48" word_wrap="true" text_color="SchemeLightest">AI is optional. The API key is only needed for Claude features (drafts, highlights, recaps, Develop with Claude, test-mode replies). Everything else works without it. AI can make mistakes: read what Claude writes before you send it. AI requests send the scene text they need to Anthropic using your key.</text>
+            <text name="ai_optional_note" follows="left|right|top" layout="topleft" left="8" top="508" width="640" height="48" word_wrap="true" text_color="SchemeLightest">AI is optional. Controls marked ✦ (in purple) use AI: drafts, refine, continuity check, highlights and recaps, Develop with Claude and test-mode replies. They stay greyed out until an AI service is set up above. Everything else works without it. AI can make mistakes: read what it writes before you send it. AI requests send the scene text they need to the AI service you chose, using your key.</text>
             <check_box name="c_counter" tool_tip="Show a post length counter on the chat bar while you type." control_name="RPAssistLengthCounter" follows="left|top" layout="topleft" left="330" top="226" width="316" height="16"
               label="Post length counter on the chat bar" />
             <check_box name="c_numparts" tool_tip="When a long post is split over several chat lines, number them (1/3), (2/3)..." control_name="RPAssistNumberParts" follows="left|top" layout="topleft" left="330" top="246" width="316" height="16"

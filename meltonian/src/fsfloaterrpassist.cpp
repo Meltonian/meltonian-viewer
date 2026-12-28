@@ -665,7 +665,7 @@ void FSFloaterRPAssist::refreshStatus()
     const FSRPAssist& rp = FSRPAssist::instance();
     std::string s = rp.status();
     if (s.empty()) s = mLocalStatus;
-    if (s.empty() && !rp.hasApiKey()) s = "Optional: set up an AI service on the Settings tab to draft with AI. Everything else works without it.";
+    if (s.empty() && !rp.hasApiKey()) s = "\xE2\x9C\xA6 marks AI features: set up an AI service on the Settings tab to use them. Everything else works without it.";
     mStatusText->setText(s);
 }
 
@@ -947,8 +947,9 @@ void FSFloaterRPAssist::refreshDraft()
         onOptionSelect();
     }
     mShownDisplayCount = display.size();
-    getChild<LLButton>("draft_btn")->setEnabled(!FSRPAssist::instance().busy());
-    getChild<LLButton>("refine_btn")->setEnabled(!FSRPAssist::instance().busy() && !display.empty());
+    const bool ai = FSRPAssist::instance().hasApiKey();
+    getChild<LLButton>("draft_btn")->setEnabled(ai && !FSRPAssist::instance().busy());
+    getChild<LLButton>("refine_btn")->setEnabled(ai && !FSRPAssist::instance().busy() && !display.empty());
 }
 
 void FSFloaterRPAssist::onOptionSelect()
@@ -1034,7 +1035,7 @@ void FSFloaterRPAssist::onCheckContinuity()
     {
         if (FSFloaterRPAssist* self = dynamic_cast<FSFloaterRPAssist*>(handle.get()))
         {
-            self->getChild<LLButton>("check_btn")->setEnabled(true);
+            self->getChild<LLButton>("check_btn")->setEnabled(FSRPAssist::instance().hasApiKey());
             self->setLocalStatus(ok ? "Continuity check done. Claude can be wrong; you decide what to change." : message);
         }
         if (ok) LLNotificationsUtil::add("GenericAlert", LLSD().with("MESSAGE", "Continuity check\n\n" + message));
@@ -1396,7 +1397,7 @@ void FSFloaterRPAssist::refreshBuilderLists()
     getChild<LLButton>("builder_opendoc_btn")->setEnabled(cur.isMap() && !cur["doc_url"].asString().empty());
     getChild<LLButton>("builder_export_btn")->setEnabled(cur.isMap());
     getChild<LLButton>("builder_undo_btn")->setEnabled(mBuilderUndo.isMap());
-    getChild<LLButton>("builder_develop_btn")->setEnabled(!FSRPAssist::instance().builderBusy());
+    getChild<LLButton>("builder_develop_btn")->setEnabled(FSRPAssist::instance().hasApiKey() && !FSRPAssist::instance().builderBusy());
 }
 
 void FSFloaterRPAssist::loadSheet(const LLSD& sheet)
@@ -2108,6 +2109,24 @@ void FSFloaterRPAssist::refreshSettings()
     getChild<LLUICtrl>("l_custom_url")->setVisible(p == "custom");
     getChild<LLUICtrl>("custom_url_input")->setVisible(p == "custom");
     getChild<LLTextBox>("data_dir_text")->setText("Characters and chat logs are stored on this PC in " + rp.dataDir());
+    applyAIState();
+}
+
+void FSFloaterRPAssist::applyAIState()
+{
+    static const std::vector<std::string> ai_controls = {
+        "draft_notes", "draft_btn", "refine_input", "refine_btn", "check_btn",
+        "watch_input", "watch_btn", "recap_btn",
+        "test_partners", "test_direction", "test_reply_btn", "test_auto_reply",
+        "builder_ask", "builder_develop_btn" };
+    const FSRPAssist& rp = FSRPAssist::instance();
+    const bool ready = rp.hasApiKey();
+    FSMeltonianTips::markAI(this, ai_controls, ready);
+    if (!ready) return;
+    // the controls' own conditions
+    getChild<LLButton>("draft_btn")->setEnabled(!rp.busy());
+    getChild<LLButton>("refine_btn")->setEnabled(!rp.busy() && !rp.display().empty());
+    getChild<LLButton>("builder_develop_btn")->setEnabled(!rp.builderBusy());
 }
 
 void FSFloaterRPAssist::onApiKeySave()

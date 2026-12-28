@@ -136,6 +136,7 @@ private:
     void onApiKeyTest();
 
     void setLocalStatus(const std::string& text);
+    void applyAIState();   // AI controls: purple, and greyed out until an AI service is set up
 
     boost::signals2::connection mEngineConnection;
     boost::signals2::connection mLooksConnection;

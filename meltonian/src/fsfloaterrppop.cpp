@@ -215,7 +215,8 @@ void FSFloaterRPPop::refreshDraft()
         onOptionSelect();
     }
     mShownDisplayCount = display.size();
-    getChild<LLButton>("pop_draft_btn")->setEnabled(!rp.busy());
+    FSMeltonianTips::markAI(this, { "pop_notes", "pop_draft_btn" }, rp.hasApiKey());
+    if (rp.hasApiKey()) getChild<LLButton>("pop_draft_btn")->setEnabled(!rp.busy());
     updatePostLength();
     refreshStatus();
 }
@@ -259,7 +260,7 @@ void FSFloaterRPPop::refreshStatus()
     if (!mDraftInfo) return;
     const FSRPAssist& rp = FSRPAssist::instance();
     std::string s = rp.status();
-    if (s.empty() && !rp.hasApiKey()) s = "Drafting needs an AI service (RP Assist, Settings). Typing your own post works without it.";
+    if (s.empty() && !rp.hasApiKey()) s = "\xE2\x9C\xA6 Draft needs an AI service (RP Assist, Settings). Typing your own post works without it.";
     mDraftInfo->setText(s);
 }
 
