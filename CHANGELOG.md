@@ -7,6 +7,14 @@ Found a problem? [Report it on GitHub](https://github.com/Meltonian/meltonian-vi
 ## Unreleased
 
 ### New
+
+### Changed
+
+### Fixed
+
+## test-20261228-1242 (test, December 28, 2026)
+
+### New
 - **Character applications**: an Application tab in RP Assist (and **Roleplay > Character application**) for the written application most RP sims want before a character can play. Pick the sim's template, work through a checklist of missing, short or too-long answers, add your own pictures with captions, and send it as a Word (.docx) file, as Discord-sized messages or one answer at a time. Track it from Draft to Submitted, Changes requested, Approved and Active, with admin notes and a copy of each version you sent.
 - **RP pop-out window**: a small window with Scene, Post and Highlights tabs to keep beside the world view while you play. Open it with the **Pop out** buttons or **Roleplay > RP pop-out window**.
 - **Speaker colours**: each poster's whole post in the Scene log is in their own colour, not just their name.
