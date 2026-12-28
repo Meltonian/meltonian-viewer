@@ -1,0 +1,27 @@
+name: Idea or feature request
+description: Suggest something new for Meltonian Viewer, or a change to something that's there
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What would you like the viewer to do? Mockups or screenshots are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would help
+      description: What you're trying to do in your roleplay, and what gets in the way today.
+    validations:
+      required: true
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Would it need AI?
+      options:
+        - "No"
+        - "Optional: useful with AI, but should work without"
+        - "Yes"
+        - Not sure

@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in Meltonian Viewer doesn't work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [open issues](https://github.com/Meltonian/meltonian-viewer/issues) first, in case it's already there.
+        Don't include passwords, API keys or private chat you don't want public: issues are public.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the viewer?
+      options:
+        - RP Assist - Scene
+        - RP Assist - Draft / posting
+        - RP Assist - Highlights
+        - RP Assist - Characters or Character Builder
+        - RP Assist - Character applications
+        - RP Assist - Looks or outfit organizer
+        - RP Assist - Settings or AI service
+        - RP pop-out window
+        - RP chat channels or RP Titler
+        - Login page, theme or menus
+        - Installing or updating
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead. Screenshots help a lot (drag them in here).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, as exactly as you can, starting from the viewer being open.
+      placeholder: |
+        1. Open Roleplay > Character Builder
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Viewer version and PC
+      description: In the viewer, open Help > About Meltonian Viewer, click "Copy to Clipboard" and paste it here (or at least the first few lines).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional, for crashes and odd behaviour)
+      description: The viewer's log is Firestorm.log in %APPDATA%\Firestorm_x64\logs. Attach it by dragging it here; it may contain names of people and places you were near.

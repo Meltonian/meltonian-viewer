@@ -29,6 +29,15 @@ check the download.
 
 The user guide is on Medium: [Meltonian Viewer: the user guide](https://medium.com/meltonian-viewer-second-life/meltonian-viewer-the-user-guide-22e885cbd968).
 
+What changed in each release: [CHANGELOG.md](CHANGELOG.md).
+
+## Problems and ideas
+
+Report bugs and suggest features on the
+[Issues page](https://github.com/Meltonian/meltonian-viewer/issues/new/choose) (a free GitHub
+account is needed), or from the viewer with **Roleplay > Report a problem**. Please check the
+[open issues](https://github.com/Meltonian/meltonian-viewer/issues) first.
+
 ## Not affiliated
 
 Meltonian Viewer is an independent third-party viewer. It is not made, endorsed or

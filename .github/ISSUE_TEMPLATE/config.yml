@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://medium.com/meltonian-viewer-second-life/meltonian-viewer-the-user-guide-22e885cbd968
+    about: How to install and use Meltonian Viewer and RP Assist.
+  - name: What's new (changelog)
+    url: https://github.com/Meltonian/meltonian-viewer/blob/main/CHANGELOG.md
+    about: What changed in each release.
