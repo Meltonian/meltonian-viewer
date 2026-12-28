@@ -121,6 +121,7 @@ namespace
     {
         LLStyle::Params p;
         p.color(c);
+        p.readonly_color(c);    // read-only logs draw in this one
         return p;
     }
 
@@ -130,6 +131,7 @@ namespace
     {
         LLStyle::Params plain;
         plain.color(color);
+        plain.readonly_color(color);
         const std::vector<std::pair<size_t, size_t>> spans = mark_mentions
             ? FSRPAssist::instance().mentionSpans(text) : std::vector<std::pair<size_t, size_t>>();
         if (spans.empty())
@@ -139,6 +141,7 @@ namespace
         }
         LLStyle::Params marked;
         marked.color(LLColor4(0.08f, 0.08f, 0.08f, 1.f));
+        marked.readonly_color(LLColor4(0.08f, 0.08f, 0.08f, 1.f));
         marked.draw_highlight_bg(true);
         marked.highlight_bg_color(LLColor4(1.f, 0.86f, 0.15f, 1.f));
         size_t at = 0;
