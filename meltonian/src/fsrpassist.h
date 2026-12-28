@@ -128,6 +128,9 @@ public:
     const std::set<std::string>& postedSince() const { return mPostedSince; }
     bool                      hasPosted() const { return mHasMyPost; }
     const Alert&              alert() const { return mAlert; }
+    // Where the current character is named in a post (full name, first name or an alias): byte ranges
+    // [start, end) in text, in order. Empty when there's no character or no mention.
+    std::vector<std::pair<size_t, size_t>> mentionSpans(const std::string& text) const;
     void                      ackAlert();
     void                      newScene();
     const std::string&        region() const { return mRegion; }

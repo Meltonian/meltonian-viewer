@@ -988,6 +988,23 @@ void FSRPAssist::newScene()
     notify(CHANGED_ALL);
 }
 
+std::vector<std::pair<size_t, size_t>> FSRPAssist::mentionSpans(const std::string& text) const
+{
+    std::vector<std::pair<size_t, size_t>> spans;
+    if (!mAliasRe || text.empty()) return spans;
+    try
+    {
+        for (std::sregex_iterator it(text.begin(), text.end(), *mAliasRe), end; it != end; ++it)
+        {
+            const size_t start = (size_t)it->position(0);
+            const size_t len = (size_t)it->length(0);
+            if (len > 0) spans.emplace_back(start, start + len);
+        }
+    }
+    catch (const std::regex_error&) { spans.clear(); }
+    return spans;
+}
+
 void FSRPAssist::ackAlert()
 {
     mAlert = Alert();
@@ -1404,7 +1421,17 @@ void FSRPAssist::refreshProfile()
     std::vector<std::string> names;
     if (p.isMap())
     {
-        if (!p["character_name"].asString().empty()) names.push_back(p["character_name"].asString());
+        const std::string full = trimmed(p["character_name"].asString());
+        if (!full.empty()) names.push_back(full);
+        // people usually write just the first name: count it too, if it's a real name and not a title
+        const size_t sp = full.find(' ');
+        if (sp != std::string::npos)
+        {
+            const std::string first = full.substr(0, sp);
+            static const std::set<std::string> titles = { "ser", "sir", "lady", "lord", "dame", "dr", "dr.", "mr", "mr.", "mrs",
+                                                          "mrs.", "ms", "ms.", "miss", "captain", "the", "maester", "prince", "princess" };
+            if (first.size() >= 3 && !titles.count(lower(first))) names.push_back(first);
+        }
         for (const std::string& a : fromArray(p["aliases"])) names.push_back(a);
     }
     mAliasRe.reset();

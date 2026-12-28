@@ -124,6 +124,42 @@ namespace
         return p;
     }
 
+    // A post's text in the scene log: in its colour, with each mention of your character marked like a
+    // highlighter (dark text on yellow), so you can spot where you're named in a long post.
+    void appendPost(LLTextEditor* log, const std::string& text, const LLColor4& color, bool mark_mentions)
+    {
+        LLStyle::Params plain;
+        plain.color(color);
+        const std::vector<std::pair<size_t, size_t>> spans = mark_mentions
+            ? FSRPAssist::instance().mentionSpans(text) : std::vector<std::pair<size_t, size_t>>();
+        if (spans.empty())
+        {
+            log->appendText(text, false, plain);
+            return;
+        }
+        LLStyle::Params marked;
+        marked.color(LLColor4(0.08f, 0.08f, 0.08f, 1.f));
+        marked.draw_highlight_bg(true);
+        marked.highlight_bg_color(LLColor4(1.f, 0.86f, 0.15f, 1.f));
+        size_t at = 0;
+        for (const auto& [start, end] : spans)
+        {
+            if (start < at || end > text.size()) continue;
+            if (start > at) log->appendText(text.substr(at, start - at), false, plain);
+            log->appendText(text.substr(start, end - start), false, marked);
+            at = end;
+        }
+        if (at < text.size()) log->appendText(text.substr(at), false, plain);
+    }
+
+    // A speaker's post colour: their name colour, a little lighter so long posts stay easy to read.
+    LLColor4 postColor(const std::string& speaker)
+    {
+        static LLCachedControl<bool> colors(gSavedSettings, "RPAssistSpeakerColors", true);
+        if (!colors) return LLColor4(0.92f, 0.92f, 0.92f, 1.f);
+        return lerp(FSRPAssist::speakerColor(speaker), LLColor4::white, 0.25f);
+    }
+
     std::string joinNames(const std::set<std::string>& names)
     {
         std::string out;
@@ -735,10 +771,12 @@ void FSFloaterRPAssist::refreshScene()
             mSceneLog->appendText(FSRPAssist::formatEntry(e, false) + "  (OOC)", false, colored(dim));
             continue;
         }
+        const std::string sep = !e.emote ? ": " : (e.text.rfind("'", 0) == 0 ? "" : " ");
+        const bool named = !e.me && !rp.mentionSpans(e.text).empty();
+        if (named) mSceneLog->appendText("\xE2\x98\x85 ", false, colored(LLColor4(1.f, 0.86f, 0.15f, 1.f)));   // a star: you're named here
         const std::string who = e.me ? "(you) " + e.speaker : e.speaker;
         mSceneLog->appendText(who, false, colored(e.me ? mine : speakerColor(e.speaker)));
-        const std::string sep = !e.emote ? ": " : (e.text.rfind("'", 0) == 0 ? "" : " ");
-        mSceneLog->appendText(sep + e.text, false, colored(text_col));
+        appendPost(mSceneLog, sep + e.text, e.me ? lerp(mine, LLColor4::white, 0.25f) : postColor(e.speaker), !e.me);
     }
     if (first)
     {

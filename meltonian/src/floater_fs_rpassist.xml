@@ -62,7 +62,7 @@
               <button name="scene_pop_btn" follows="right|bottom" layout="topleft" left="400" top="193" width="82" height="20" label="Pop out"
                 tool_tip="Open the small RP window (Scene, Post and Highlights tabs) to keep beside the world view while you play." />
               <check_box name="scene_colors_check" control_name="RPAssistSpeakerColors" follows="right|bottom" layout="topleft" left="486" top="196" width="80" height="16"
-                label="Colours" tool_tip="Give each speaker their own colour" />
+                label="Colours" tool_tip="Give each speaker their own colour, for their name and their posts. Mentions of your character are always marked in yellow." />
               <button name="export_btn" follows="right|bottom" layout="topleft" left="572" top="193" width="78" height="20" label="Export..."
                 tool_tip="Save the current scene as a text file (Settings: include OOC)" />
             </layout_panel>
