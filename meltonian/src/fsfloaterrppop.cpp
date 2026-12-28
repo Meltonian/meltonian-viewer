@@ -100,6 +100,11 @@ bool FSFloaterRPPop::postBuild()
     });
     getChild<LLComboBox>("pop_send_mode")->selectFirstItem();
 
+    FSMeltonianTips::setTabToolTips(mTabs, {
+        { "pop_scene",      "The scene's in-character posts, newest at the bottom, and who's in it." },
+        { "pop_draft",      "Write and send your next post, or \xE2\x9C\xA6 draft options with AI." },
+        { "pop_highlights", "\xE2\x9C\xA6 Short AI summaries of the people you watch." } });
+
     mEngineConnection = FSRPAssist::instance().setChangedCallback([this](U32 what) { onEngineChanged(what); });
     return true;
 }

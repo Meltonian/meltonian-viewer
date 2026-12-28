@@ -300,12 +300,14 @@ bool FSFloaterRPAssist::postBuild()
     LLComboBox* draft_length = getChild<LLComboBox>("draft_length");
     LLComboBox* test_length = getChild<LLComboBox>("test_length");
     LLComboBox* f_length = getChild<LLComboBox>("f_default_length");
-    draft_length->add("Default", LLSD(""));
-    test_length->add("Default", LLSD(""));
+    // the AI mark on the choices of the AI-only lists
+    const std::string ai_mark = "\xE2\x9C\xA6 ";
+    draft_length->add(ai_mark + "Default", LLSD(""));
+    test_length->add(ai_mark + "Default", LLSD(""));
     for (const std::string& l : FSRPAssist::lengthNames())
     {
-        draft_length->add(l, LLSD(l));
-        test_length->add(l, LLSD(l));
+        draft_length->add(ai_mark + l, LLSD(l));
+        test_length->add(ai_mark + l, LLSD(l));
         f_length->add(l, LLSD(l));
     }
     draft_length->selectFirstItem();
@@ -592,6 +594,17 @@ bool FSFloaterRPAssist::postBuild()
 
     getChild<LLLineEditor>("watch_input")->setText(
         [&rp]() { std::string s; for (const auto& w : rp.watchList()) s += (s.empty() ? "" : ", ") + w; return s; }());
+
+    FSMeltonianTips::setTabToolTips(getChild<LLTabContainer>("rp_tabs"), {
+        { "scene_tab",       "The scene: everyone's in-character posts nearby, who's in it and whose turn is next." },
+        { "draft_tab",       "Write your next post: type it yourself, or \xE2\x9C\xA6 draft options with AI, then send it in world." },
+        { "highlights_tab",  "\xE2\x9C\xA6 Short AI summaries of the posts of the people you choose to watch." },
+        { "characters_tab",  "Your characters: names, aliases, regions, posting style, notes and titler lines." },
+        { "looks_tab",       "Each character's outfits: wear a look or an add-on, and choose the default look." },
+        { "builder_tab",     "Write a full character sheet, by hand or with \xE2\x9C\xA6 optional AI help." },
+        { "application_tab", "A sim's character application: checklist, pictures, Word or Discord copies, and approval." },
+        { "sources_tab",     "Lore for each character's sims (web pages, files, pasted text), used by the AI features." },
+        { "settings_tab",    "AI service and key, how posts are sent, chat options, tooltips and where files are kept." } });
 
     mEngineConnection = rp.setChangedCallback([this](U32 what) { onEngineChanged(what); });
     refreshAll();
@@ -2117,7 +2130,8 @@ void FSFloaterRPAssist::applyAIState()
     static const std::vector<std::string> ai_controls = {
         "draft_notes", "draft_btn", "refine_input", "refine_btn", "check_btn",
         "watch_input", "watch_btn", "recap_btn",
-        "test_partners", "test_direction", "test_reply_btn", "test_auto_reply",
+        "draft_length", "recap_combo", "test_partners", "test_direction", "test_count", "test_length",
+        "test_reply_btn", "test_auto_reply",
         "builder_ask", "builder_develop_btn" };
     const FSRPAssist& rp = FSRPAssist::instance();
     const bool ready = rp.hasApiKey();

@@ -21,6 +21,7 @@
 #include <vector>
 
 class LLView;
+class LLTabContainer;
 
 namespace FSMeltonianTips
 {
@@ -33,4 +34,7 @@ namespace FSMeltonianTips
     // starts their tooltips with how to set one up. With ready = true they are enabled again: the
     // caller then applies its own conditions (busy, nothing to refine...).
     void markAI(LLView* root, const std::vector<std::string>& names, bool ready);
+
+    // Tooltips on a tab container's tab buttons, by tab panel name: {panel name, tooltip}.
+    void setTabToolTips(LLTabContainer* tabs, const std::vector<std::pair<std::string, std::string>>& tips);
 }

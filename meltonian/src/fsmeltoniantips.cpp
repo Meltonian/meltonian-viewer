@@ -18,6 +18,7 @@
 #include "llfocusmgr.h"
 #include "lllineeditor.h"
 #include "llpanel.h"
+#include "lltabcontainer.h"
 #include "llscrolllistctrl.h"
 #include "lltextbase.h"
 #include "lluictrl.h"
@@ -104,5 +105,25 @@ void FSMeltonianTips::markAI(LLView* root, const std::vector<std::string>& names
         if (!ready && !has_prefix) ctrl->setToolTip(prefix + tip);
         if (ready && has_prefix) ctrl->setToolTip(tip.substr(prefix.size()));
         ctrl->setEnabled(ready);
+    }
+}
+
+void FSMeltonianTips::setTabToolTips(LLTabContainer* tabs, const std::vector<std::pair<std::string, std::string>>& tips)
+{
+    if (!tabs) return;
+    for (S32 i = 0; i < tabs->getTabCount(); ++i)
+    {
+        LLPanel* panel = tabs->getPanelByIndex(i);
+        if (!panel) continue;
+        for (const auto& [name, tip] : tips)
+        {
+            if (panel->getName() != name) continue;
+            // the tab buttons are the container's own children, labelled like their panels
+            for (LLView* view : *tabs->getChildList())
+            {
+                LLButton* btn = dynamic_cast<LLButton*>(view);
+                if (btn && btn->getLabelUnselected() == panel->getLabel()) btn->setToolTip(tip);
+            }
+        }
     }
 }
