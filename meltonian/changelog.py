@@ -5,6 +5,10 @@
                                          (exit 1 when it's empty, so the caller can fall back)
   changelog.py stamp <tag> <label>       turn "## Unreleased" into "## <tag> <label>" and start
                                          a new, empty Unreleased section above it
+  changelog.py latest <out-file>         write the newest released section's text to out-file and
+                                         print its tag (for a stable release of a tested build)
+  changelog.py promote <tag> <label> <from-tag>
+                                         add "## <tag> <label>" saying <from-tag> is now the main download
 """
 import pathlib
 import re
@@ -40,6 +44,18 @@ def drop_empty_headings(body):
     return out.strip()
 
 
+def released_sections(text):
+    """(heading line, body) for each section after Unreleased, newest first."""
+    out = []
+    for m in re.finditer(r"(?m)^## (.*)$", text):
+        if m.group(0).strip() == UNRELEASED:
+            continue
+        nxt = re.search(r"(?m)^## ", text[m.end():])
+        body = text[m.end():m.end() + nxt.start()] if nxt else text[m.end():]
+        out.append((m.group(1).strip(), body.strip()))
+    return out
+
+
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "notes":
         body = drop_empty_headings(unreleased_body(read()))
@@ -59,6 +75,26 @@ def main():
         after = rest[m.start():] if m else ""
         fresh = UNRELEASED + "\n\n### New\n\n### Changed\n\n### Fixed\n\n" + heading + "\n\n" + body + "\n\n"
         CHANGELOG.write_text(text[:start] + fresh + after, encoding="utf-8")
+        return 0
+    if len(sys.argv) >= 3 and sys.argv[1] == "latest":
+        sections = released_sections(read())
+        if not sections:
+            return 1
+        heading, body = sections[0]
+        pathlib.Path(sys.argv[2]).write_text(body + "\n", encoding="utf-8")
+        print(heading.split()[0])
+        return 0
+    if len(sys.argv) >= 5 and sys.argv[1] == "promote":
+        text = read()
+        start = text.find(UNRELEASED)
+        if start < 0:
+            return 1
+        rest = text[start:]
+        m = re.search(r"(?m)^## ", rest[len(UNRELEASED):])
+        at = start + len(UNRELEASED) + (m.start() if m else len(rest) - len(UNRELEASED))
+        section = "## %s %s\n\nThe test build %s is now the main download, with no other changes: see below.\n\n" % (
+            sys.argv[2], sys.argv[3], sys.argv[4])
+        CHANGELOG.write_text(text[:at] + section + text[at:], encoding="utf-8")
         return 0
     print(__doc__)
     return 2

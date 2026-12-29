@@ -50,11 +50,20 @@ REM notes: release_notes.md if present, else the changelog's Unreleased part, el
 set "NOTES=%ROOT%\release\notes.md"
 set "PY=%ROOT%\venv\Scripts\python.exe"
 set "HASCL="
+set "PROMOTE="
 if exist "%PY%" "%PY%" "%ROOT%\meltonian\changelog.py" notes "%ROOT%\release\changelog-notes.md" && set "HASCL=1"
+REM a stable release with nothing new since the last test build: that test build becomes the main download
+if /i "%~1"=="stable" if not defined HASCL if exist "%PY%" (
+  for /f "delims=" %%T in ('call "%PY%" "%ROOT%\meltonian\changelog.py" latest "%ROOT%\release\changelog-notes.md"') do set "PROMOTE=%%T"
+)
 if exist "%ROOT%\release_notes.md" (
   copy /y "%ROOT%\release_notes.md" "%NOTES%" >nul
 ) else if defined HASCL (
   copy /y "%ROOT%\release\changelog-notes.md" "%NOTES%" >nul
+) else if defined PROMOTE (
+  > "%NOTES%" echo The test build %PROMOTE% is now the main download.
+  >> "%NOTES%" echo.
+  type "%ROOT%\release\changelog-notes.md" >> "%NOTES%"
 ) else (
   > "%NOTES%" echo ## Changes
   set "LAST="
@@ -82,6 +91,9 @@ if errorlevel 2 goto stop
 REM the changelog's Unreleased part becomes this version's section
 if defined HASCL (
   if /i "%~1"=="stable" ("%PY%" "%ROOT%\meltonian\changelog.py" stamp %TAG% "(%DATELONG%)") else ("%PY%" "%ROOT%\meltonian\changelog.py" stamp %TAG% "(test, %DATELONG%)")
+  git add CHANGELOG.md && git commit -q -m "Changelog for %TAG%"
+) else if defined PROMOTE (
+  "%PY%" "%ROOT%\meltonian\changelog.py" promote %TAG% "(%DATELONG%)" %PROMOTE%
   git add CHANGELOG.md && git commit -q -m "Changelog for %TAG%"
 )
 git push -q github main || (echo Couldn't push the source to GitHub. & goto stop)

@@ -27,7 +27,7 @@ for /f %%H in ('git -C "%SRC%" rev-parse FETCH_HEAD') do set "NEWHEAD=%%H"
 echo.
 echo Firestorm has %NEW% new change(s) since this project's version:
 echo.
-git -C "%SRC%" log --format="  %%cd  %%s" --date=short HEAD..FETCH_HEAD
+git --no-pager -C "%SRC%" log --format="  %%cd  %%s" --date=short HEAD..FETCH_HEAD
 echo.
 choice /c YN /m "Build on the new Firestorm code now"
 if errorlevel 2 exit /b 0
