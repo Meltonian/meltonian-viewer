@@ -160,7 +160,7 @@ namespace
     {
         static LLCachedControl<bool> colors(gSavedSettings, "RPAssistSpeakerColors", true);
         if (!colors) return LLColor4(0.92f, 0.92f, 0.92f, 1.f);
-        return lerp(FSRPAssist::speakerColor(speaker), LLColor4::white, 0.25f);
+        return lerp(FSRPAssist::speakerColor(speaker), LLColor4::white, 0.12f);
     }
 
     std::string joinNames(const std::set<std::string>& names)

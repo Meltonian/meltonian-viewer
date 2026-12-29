@@ -3009,14 +3009,30 @@ void FSRPAssist::exportScene(const std::string& path, bool include_ooc) const
 // static
 LLColor4 FSRPAssist::speakerColor(const std::string& name)
 {
+    // Twelve clearly different colours, readable on the dark log. Blue is left out: it's your own colour.
     static const LLColor4 palette[] = {
-        LLColor4(0.95f, 0.78f, 0.45f, 1.f), LLColor4(0.55f, 0.85f, 0.60f, 1.f), LLColor4(0.85f, 0.60f, 0.85f, 1.f),
-        LLColor4(0.95f, 0.60f, 0.55f, 1.f), LLColor4(0.55f, 0.85f, 0.90f, 1.f), LLColor4(0.85f, 0.85f, 0.55f, 1.f),
-        LLColor4(0.70f, 0.70f, 0.95f, 1.f), LLColor4(0.95f, 0.70f, 0.40f, 1.f),
+        LLColor4(0.98f, 0.80f, 0.30f, 1.f),   // gold
+        LLColor4(0.45f, 0.90f, 0.45f, 1.f),   // green
+        LLColor4(0.98f, 0.50f, 0.78f, 1.f),   // pink
+        LLColor4(0.30f, 0.88f, 0.85f, 1.f),   // teal
+        LLColor4(1.00f, 0.55f, 0.25f, 1.f),   // orange
+        LLColor4(0.78f, 0.58f, 1.00f, 1.f),   // violet
+        LLColor4(1.00f, 0.42f, 0.42f, 1.f),   // red
+        LLColor4(0.78f, 0.95f, 0.30f, 1.f),   // lime
+        LLColor4(0.88f, 0.70f, 0.52f, 1.f),   // sand
+        LLColor4(0.95f, 0.40f, 0.95f, 1.f),   // magenta
+        LLColor4(0.55f, 0.95f, 0.75f, 1.f),   // mint
+        LLColor4(0.95f, 0.95f, 0.60f, 1.f),   // pale yellow
     };
-    U32 h = 2166136261u;
-    for (unsigned char c : name) h = (h ^ c) * 16777619u;
-    return palette[h % (sizeof(palette) / sizeof(palette[0]))];
+    static const size_t count = sizeof(palette) / sizeof(palette[0]);
+    // Colours go to speakers in the order they first post, so the first twelve people this session all
+    // get different colours (a hash of the name put some side by side in the same one).
+    static std::map<std::string, size_t> assigned;
+    std::string key = name;
+    for (char& ch : key) ch = (char)std::tolower((unsigned char)ch);
+    auto it = assigned.find(key);
+    if (it == assigned.end()) it = assigned.emplace(key, assigned.size() % count).first;
+    return palette[it->second];
 }
 
 // static
