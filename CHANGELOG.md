@@ -12,6 +12,10 @@ Found a problem? [Report it on GitHub](https://github.com/Meltonian/meltonian-vi
 
 ### Fixed
 
+## v2026.12.29 (December 29, 2026)
+
+The test build test-20261228-1242 is now the main download, with no other changes: see below.
+
 ## test-20261228-1242 (test, December 28, 2026)
 
 ### New
