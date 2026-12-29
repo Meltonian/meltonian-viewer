@@ -11,6 +11,10 @@ Found a problem? [Report it on GitHub](https://github.com/Meltonian/meltonian-vi
 ### Changed
 
 ### Fixed
+
+## v2026.12.29-1228 (December 29, 2026)
+
+### Fixed
 - Speaker colours: several people could get the same or very similar colour. There are now twelve clearly different colours, given out in the order people first post, so the first twelve speakers all differ.
 
 ## v2026.12.29 (December 29, 2026)
